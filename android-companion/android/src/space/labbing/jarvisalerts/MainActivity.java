@@ -271,6 +271,7 @@ public class MainActivity extends Activity {
         controls.addView(forwardControls);
         button(controls, "Preview SMS size & cost", () -> ForwardSettings.preview(this), false);
         button(controls, "Choose sending SIM", () -> ForwardSettings.sim(this), false);
+        button(controls, "Message format", () -> ForwardSettings.format(this), false);
         button(controls, "Daily limit & roaming", () -> ForwardSettings.limits(this), false);
         button(controls, "Set forwarding session", () -> ForwardSettings.session(this), false);
         caption(controls, "The daily limit counts forwarded SMS parts, including sends with an uncertain outcome.");

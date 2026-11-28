@@ -40,9 +40,8 @@ public class ForwardReceiver extends BroadcastReceiver {
     static void send(Context c,String from,String body,long at)throws Exception{
 
         SmsManager sms = ForwardControls.sms(c);
-        String safeFrom = from.replaceAll("[\\p{Cntrl}]", "");
-        if (safeFrom.length() > 80) safeFrom = safeFrom.substring(0, 80);
-        ArrayList<String> parts = sms.divideMessage("[Forwarded SMS]\nMessage from " + safeFrom + "\n" + body);
+        String format=AlertService.prefs(c).getString("forwardMessageFormat","sender");
+        ArrayList<String> parts = sms.divideMessage(ForwardFormat.format(format,from,body));
         synchronized(AlertService.LOCK){
             String blocked = ForwardControls.reason(c, parts.size());
             if (blocked != null) {
@@ -100,7 +99,7 @@ public class ForwardReceiver extends BroadcastReceiver {
         ActivityTimeline.record(c, "Forward submitted to Android · " + parts.size() + " SMS part(s)");
         try{if(parts.size()==1)sms.sendTextMessage(AlertService.DEST,null,parts.get(0),sent.get(0),delivered.get(0));else sms.sendMultipartTextMessage(AlertService.DEST,null,parts,sent,delivered);}
 
-        catch(Exception e){ForwardHistory.record(c,id,"failed",parts.size(),0);AlertService.prefs(c).edit().putString("lastForwardResult","failed").commit();AlertService.ack(c,id,"failed");AlertService.prefs(c).edit().putString("forwardStatus","Forward failed; web fallback will report the failure when Ubuntu is reachable.").apply();}
+        catch(Exception e){ForwardHistory.record(c,id,"failed",parts.size(),0);AlertService.prefs(c).edit().putString("lastForwardResult","failed").commit();AlertService.prefs(c).edit().putString("forwardStatus","Forward failed. Original SMS stays on Samsung; no automatic retry or channel change.").apply();}
 
         }
     }

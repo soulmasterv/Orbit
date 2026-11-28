@@ -11,6 +11,21 @@ import java.math.BigDecimal;
 import java.util.*;
 
 final class ForwardSettings {
+    static void format(Activity activity) {
+        String[] values={"sender","plain","spaced"};
+        String current=AlertService.prefs(activity).getString("forwardMessageFormat","sender");
+        int selected="plain".equals(current)?1:"spaced".equals(current)?2:0;
+        new AlertDialog.Builder(activity).setTitle("Message format")
+            .setSingleChoiceItems(new String[]{"Include sender (current format)","Original text only","Space out digits (experimental)"},selected,(dialog,index)->{
+                dialog.dismiss();
+                String help=index==0?"Includes the sender and forwarding header.":index==1?"Removes the forwarding header. Original message text stays unchanged.":"Adds spaces between adjacent digits. Numbers and codes must be read without those spaces; direct copy/paste may not work. This may still be blocked by the carrier.";
+                new AlertDialog.Builder(activity).setTitle("Use this SMS format?").setMessage(help+" Only new forwards use this choice. Existing messages are not resent. No format can guarantee delivery past a carrier block.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Use format",(d,w)->{
+                        synchronized(AlertService.LOCK){AlertService.prefs(activity).edit().putString("forwardMessageFormat",values[index]).commit();}
+                        ActivityTimeline.record(activity,"SMS forwarding format changed");
+                    }).show();
+            }).setNegativeButton("Cancel",null).show();
+    }
     static void session(Activity activity) {
         String[] options = {"For one hour", "Until tonight", "Until manually stopped"};
         new AlertDialog.Builder(activity).setTitle("Forwarding session").setItems(options, (dialog, which) -> {
@@ -96,14 +111,14 @@ final class ForwardSettings {
         form.addView(sample);
         new AlertDialog.Builder(activity).setTitle("Forwarding size preview").setView(form)
             .setNegativeButton("Cancel", null).setPositiveButton("Estimate", (d,w) -> {
-                String body = "[Forwarded SMS]\nMessage from Sample sender\n" + sample.getText();
+                String body = ForwardFormat.format(AlertService.prefs(activity).getString("forwardMessageFormat","sender"),"Sample sender",sample.getText().toString());
                 try {
                     int parts = ForwardControls.sms(activity).divideMessage(body).size();
                     long mils = AlertService.prefs(activity).getLong("forwardPartPriceMils", 0);
                     String cost = mils > 0 ? "\nEstimated cost · " + BigDecimal.valueOf(mils * parts, 3).stripTrailingZeros().toPlainString()
                         + " in your configured SIM currency." : "\nSet a price per part in spending controls for a cost estimate.";
                     new AlertDialog.Builder(activity).setTitle(parts + " SMS part(s)")
-                        .setMessage("Estimate includes the forwarding header and a sample sender. Actual sender length and carrier billing can change the total." + cost)
+                        .setMessage("Estimate uses your selected message format. Actual sender length and carrier billing can change the total." + cost)
                         .setPositiveButton("Done", null).show();
                 } catch (Exception error) { Toast.makeText(activity, "SMS sizing is unavailable on this device.", Toast.LENGTH_LONG).show(); }
             }).show();
