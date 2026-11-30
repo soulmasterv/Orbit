@@ -61,15 +61,32 @@ def run_tests():
     print('8 isolated delivery tests passed. No live push or SMS was sent.')
 
 
+def service_environment():
+    environment=os.environ.copy()
+    if hasattr(os,'getuid'):
+        runtime=Path('/run/user')/str(os.getuid())
+        if (runtime/'bus').is_socket():
+            environment['XDG_RUNTIME_DIR']=runtime.as_posix()
+            environment['DBUS_SESSION_BUS_ADDRESS']='unix:path='+(runtime/'bus').as_posix()
+    return environment
+
+
+def check_service_bus():
+    result=subprocess.run(['systemctl','--user','show','--property=Version','--value'],env=service_environment(),capture_output=True,text=True)
+    if result.returncode:
+        raise ValueError('Ubuntu user-service bus is unavailable. Run as the logged-in service owner. No files changed. '+result.stderr.strip()[:250])
+
+
 def restart():
+    environment=service_environment()
     commands=(['systemctl','--user','restart','jarvis-phone-alerts.service','jarvis-phone-alert-delivery.service'],['pm2','restart','school-api'])
     for command in commands:
-        result=subprocess.run(command,capture_output=True)
-        if result.returncode:raise RuntimeError(command[0]+' service reload failed (exit '+str(result.returncode)+')')
+        result=subprocess.run(command,env=environment,capture_output=True)
+        if result.returncode:raise RuntimeError(command[0]+' service reload failed (exit '+str(result.returncode)+'): '+result.stderr.decode(errors='replace').strip()[:300])
     for unit in ('jarvis-phone-alerts.service','jarvis-phone-alert-delivery.service'):
-        result=subprocess.run(['systemctl','--user','is-active',unit],capture_output=True,text=True)
+        result=subprocess.run(['systemctl','--user','is-active',unit],env=environment,capture_output=True,text=True)
         if result.returncode or result.stdout.strip()!='active':raise RuntimeError('Alert service is not active: '+unit)
-    result=subprocess.run(['pm2','jlist'],capture_output=True,text=True)
+    result=subprocess.run(['pm2','jlist'],env=environment,capture_output=True,text=True)
     if result.returncode:raise RuntimeError('Could not verify the API process')
     processes=json.loads(result.stdout)
     if not any(p.get('name')=='school-api' and p.get('pm2_env',{}).get('status')=='online' for p in processes):
@@ -153,6 +170,7 @@ def main():
         print('Compatible. No backend files changed. Run this file with --apply to deploy.');return
     for executable in ('systemctl','pm2'):
         if not shutil.which(executable):raise ValueError(executable+' was not found. Run as the normal Ubuntu service owner, without sudo.')
+    check_service_bus()
     backup=apply(root,changes)
     print('Orbit duplicate-alert protection deployed. Services are active.')
     print('Backup: '+str(backup))
