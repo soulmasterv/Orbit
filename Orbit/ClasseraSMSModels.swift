@@ -38,6 +38,8 @@ struct ClasseraSMSStudent: Decodable, Identifiable {
         var id: String { class_name }
     }
     let phone: String; let name: String; let activity_status: String; let identity_revision: String
+    var isSuspended: Bool { ["suspended", "blocked"].contains(activity_status) }
+    var activityLabel: String { isSuspended ? "Suspended" : activity_status.capitalized }
     let subscriptions: [Subscription]
     let consent_history: [[String: ClasseraSMSField]]?
     let delivery_history: [[String: ClasseraSMSField]]?

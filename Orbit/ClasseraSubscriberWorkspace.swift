@@ -23,10 +23,11 @@ struct ClasseraSubscriberWorkspace: View {
     }
     private func count(_ channel: ClasseraReportChannel) -> Int { identities.filter { !subscriptions($0, channel: channel).isEmpty }.count }
     private var students: [ClasseraSMSStudent] {
-        identities.filter { student in
+        let matching = identities.filter { student in
             (search.isEmpty || "\(student.name) \(student.phone)".localizedCaseInsensitiveContains(search)) &&
             (!subscriptions(student, channel: selected).isEmpty || (student.subscriptions.isEmpty && selected == .whatsapp && klass.isEmpty))
         }
+        return matching.filter { !$0.isSuspended } + matching.filter(\.isSuspended)
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -53,7 +54,7 @@ struct ClasseraSubscriberWorkspace: View {
                                     Text(student.name.isEmpty ? student.phone : student.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                                     Text(student.phone).font(.subheadline).monospacedDigit().foregroundStyle(StudentPalette.secondary)
                                     Text(student.subscriptions.isEmpty ? "No class assigned" : subscriptions(student, channel: selected).map(\.directoryLabel).joined(separator: "   ")).font(.caption).foregroundStyle(StudentPalette.secondary)
-                                    if student.activity_status != "allowed" { Text(student.activity_status.capitalized).font(.caption).foregroundStyle(.orange) }
+                                    if student.activity_status != "allowed" { Text(student.activityLabel).font(.caption).foregroundStyle(.orange) }
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(StudentPalette.secondary)
                             }.padding(.vertical, 19).padding(.horizontal, 20).contentShape(Rectangle())
@@ -126,6 +127,7 @@ struct ClasseraChannelControls: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(value.name.isEmpty ? value.phone : value.name).font(.title2.weight(.semibold))
                         Text(value.phone).font(.subheadline).monospacedDigit().foregroundStyle(.secondary).textSelection(.enabled)
+                        if value.activity_status != "allowed" { Text(value.activityLabel).font(.caption).foregroundStyle(.orange) }
                     }.padding(.top, 18)
                     ForEach(value.subscriptions) { sub in
                         VStack(alignment: .leading, spacing: 13) {
@@ -141,7 +143,8 @@ struct ClasseraChannelControls: View {
                                 Button { choose(destination, value, sub) } label: {
                                     HStack { Text("Move to \(destination.title)").fontWeight(.semibold); Spacer(); Image(systemName: "arrow.right") }
                                         .padding(16).frame(maxWidth: .infinity).background(Color.blue.opacity(0.16), in: RoundedRectangle(cornerRadius: 13))
-                                }.buttonStyle(.plain).foregroundStyle(.blue).disabled(busy || uncertain || !api.canControl || phase != .active)
+                                }.buttonStyle(.plain).foregroundStyle(.blue).disabled(busy || uncertain || !api.canControl || phase != .active || (destination == .sms && !sub.can_opt_in))
+                                if destination == .sms && !sub.can_opt_in { Text("SMS is unavailable for this subscription.").font(.caption).foregroundStyle(.secondary) }
                                 if state.selected == .sms, let reason = state.smsStatus { Text(reason).font(.caption).foregroundStyle(.orange) }
                             } else { Text("Channel switching needs the server update.").font(.caption).foregroundStyle(.orange) }
                         }
