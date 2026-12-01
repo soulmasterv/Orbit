@@ -680,10 +680,15 @@ final class ServerAPI: ObservableObject {
     }
     func saveClasseraSMSPreference(_ phone: String, change: ClasseraSMSChange) async throws -> ClasseraSMSStudent {
         guard ClasseraPhone.valid(phone), change.valid, canControl, !actionBusy, !Task.isCancelled else { throw CancellationError() }
-        let epoch = studentsAccessGeneration
+        let epoch = studentsAccessGeneration, context = latestReportsContext
         actionBusy = true; defer { actionBusy = false }
-        try await authorize("Save this recipient’s explicitly reviewed SMS preference. No SMS is sent now.")
-        guard accessAllowed, epoch == studentsAccessGeneration, phonePilotIsForeground(), !Task.isCancelled else { throw CancellationError() }
+        try await authorizeConfirmed("Save this recipient’s explicitly reviewed SMS preference. No SMS is sent now.")
+        do {
+            try await DeviceAuthorization.waitForCallForeground(isForeground: phonePilotIsForeground, mayContinue: {
+                self.accessAllowed && epoch == self.studentsAccessGeneration && context == self.latestReportsContext && !Task.isCancelled
+            })
+        } catch { throw CancellationError() }
+        guard accessAllowed, epoch == studentsAccessGeneration, context == latestReportsContext, phonePilotIsForeground(), !Task.isCancelled else { throw CancellationError() }
         _ = try await classeraDirectoryData(path: "/api/classera/sms/subscribers/" + phone + "/preferences", method: "POST", body: JSONEncoder().encode(change))
         let result = try await classeraSMSStudent(phone)
         guard let saved = result.subscriptions.first(where: { $0.class_name == change.class_name }), saved.sms.opted_in == change.opted_in else { throw ClasseraDirectoryFailure.uncertain }

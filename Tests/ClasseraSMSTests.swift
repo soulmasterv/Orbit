@@ -96,6 +96,17 @@ import UIKit
         catch { XCTAssertTrue(error is CancellationError) }
         XCTAssertTrue(MockURLProtocol.requests.isEmpty)
     }
+    func testSaveWaitsForForegroundAfterAuthenticationWithoutRetrying() async throws {
+        var checks = 0
+        let api = api(foreground: { checks += 1; return checks >= 2 })
+        MockURLProtocol.handler = { _ in (200, try JSONEncoder().encode(PreviewFixtures.dashboard)) }
+        await api.loadDashboard(); MockURLProtocol.requests = []
+        let s = try student(); let result = try data(object(opted:true,verified:true))
+        MockURLProtocol.handler = { _ in (200,result) }
+        _ = try await api.saveClasseraSMSPreference(s.phone,change:.init(student:s,subscription:s.subscriptions[0],confirmed:true,evidence:"Recipient confirmed in person"))
+        XCTAssertGreaterThanOrEqual(checks,2)
+        XCTAssertEqual(MockURLProtocol.requests.map(\.httpMethod),["POST","GET"])
+    }
     func testNativeSMSListAndSingleConfirmationLayoutsNeverSave() async throws {
         let detail = try data(object()); let list = try data(["version":1,"production_approved":false,"classes":[["id":"12F","class_name":"12F"]],"students":[object()]])
         MockURLProtocol.handler = { request in XCTAssertEqual(request.httpMethod,"GET"); return (200,request.url!.path.hasSuffix("subscribers") ? list : detail) }
