@@ -665,6 +665,30 @@ final class ServerAPI: ObservableObject {
         }
         return result.students
     }
+    func classeraSMSDirectory() async throws -> ClasseraSMSDirectory {
+        let data = try await classeraDirectoryData(path: "/api/classera/sms/subscribers")
+        let value = try JSONDecoder().decode(ClasseraSMSDirectory.self, from: data)
+        guard value.version == 1 else { throw ClasseraDirectoryFailure.uncertain }
+        return value
+    }
+    func classeraSMSStudent(_ phone: String) async throws -> ClasseraSMSStudent {
+        guard ClasseraPhone.valid(phone) else { throw CancellationError() }
+        let data = try await classeraDirectoryData(path: "/api/classera/sms/subscribers/" + phone)
+        let value = try JSONDecoder().decode(ClasseraSMSStudent.self, from: data)
+        guard value.phone == phone else { throw ClasseraDirectoryFailure.uncertain }
+        return value
+    }
+    func saveClasseraSMSPreference(_ phone: String, change: ClasseraSMSChange) async throws -> ClasseraSMSStudent {
+        guard ClasseraPhone.valid(phone), change.valid, canControl, !actionBusy, !Task.isCancelled else { throw CancellationError() }
+        let epoch = studentsAccessGeneration
+        actionBusy = true; defer { actionBusy = false }
+        try await authorize("Save this recipient’s explicitly reviewed SMS preference. No SMS is sent now.")
+        guard accessAllowed, epoch == studentsAccessGeneration, phonePilotIsForeground(), !Task.isCancelled else { throw CancellationError() }
+        _ = try await classeraDirectoryData(path: "/api/classera/sms/subscribers/" + phone + "/preferences", method: "POST", body: JSONEncoder().encode(change))
+        let result = try await classeraSMSStudent(phone)
+        guard let saved = result.subscriptions.first(where: { $0.class_name == change.class_name }), saved.sms.opted_in == change.opted_in else { throw ClasseraDirectoryFailure.uncertain }
+        return result
+    }
     func loadClasseraStudent(phone: String) async throws -> ClasseraStudent {
         guard ClasseraPhone.valid(phone) else { throw APIError.message("Use 8–15 international digits, without + or spaces.") }
         let data = try await classeraDirectoryData(path: "/api/classera-students/\(phone)")

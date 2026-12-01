@@ -123,6 +123,7 @@ struct ClasseraStudentsView: View {
                 NavigationLink { ClasseraMonitoringView(api: api) } label: { Label("Monitoring", systemImage: "chart.bar.xaxis") }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
+                NavigationLink { ClasseraSMSView(api: api) } label: { Label("SMS subscribers", systemImage: "message") }
                 NavigationLink("Actions") { ClasseraActionsView(api: api) }
                     .disabled(!api.accessAllowed)
                     .accessibilityLabel("Classera actions")

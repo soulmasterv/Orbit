@@ -300,6 +300,9 @@ struct ServiceDetailView: View {
                         }
 
                         ClasseraRecipientsPreview(api: api, identifier: service.id)
+                        NavigationLink { ClasseraSMSView(api: api) } label: {
+                            Label("SMS subscribers", systemImage: "message.badge").frame(minHeight: 44)
+                        }.disabled(!api.accessAllowed)
                         if let navigation {
                             Button { navigation.openClasseraSubscribers() } label: {
                                 Label("Manage subscribers", systemImage: "person.2").frame(minHeight: 44)
