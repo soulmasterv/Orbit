@@ -79,7 +79,14 @@ final class WhatsAppInboxTests: XCTestCase {
             let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
             let attachment = XCTAttachment(image: image); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
             window.isHidden = true
+            window.rootViewController = nil
         }
+        // Release hosted views and drain cancellation before clearing the shared mock.
+        // Hiding a window alone can leave the inbox/chat polling tasks alive.
+        await Task.yield()
+        let drained = expectation(description: "Inbox layout requests cancelled")
+        DispatchQueue.main.asyncAfter(deadline: .now()+0.2) { drained.fulfill() }
+        await fulfillment(of: [drained], timeout: 2)
         XCTAssertFalse(MockURLProtocol.requests.contains { $0.url?.path.hasSuffix("/send") == true })
     }
 }

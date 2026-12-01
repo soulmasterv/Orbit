@@ -13,9 +13,9 @@ import UIKit
     override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suite); MockURLProtocol.handler = nil; MockURLProtocol.onStart = nil
     }
-    private func api() -> ServerAPI {
+    private func api(foreground: @escaping () -> Bool = { true }) -> ServerAPI {
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [MockURLProtocol.self]
-        return ServerAPI(session: URLSession(configuration: config), defaults: defaults, tokenProvider: { "sms-owner-fixture" }, authorize: { _ in })
+        return ServerAPI(session: URLSession(configuration: config), defaults: defaults, tokenProvider: { "sms-owner-fixture" }, authorize: { _ in }, phonePilotIsForeground: foreground)
     }
     private func object(opted: Bool = false, verified: Bool = false) -> [String: Any] {
         ["phone":"201000000001","name":"SMS fixture student","activity_status":"allowed","identity_revision":"identity-fixture",
@@ -87,6 +87,14 @@ import UIKit
         do { _ = try await api.saveClasseraSMSPreference(s.phone,change:.init(student:s,subscription:s.subscriptions[0],confirmed:false,evidence:"Recipient opted out today")); XCTFail("Expected uncertain result") }
         catch { XCTAssertEqual(error as? ClasseraDirectoryFailure,.uncertain) }
         XCTAssertEqual(calls,1)
+    }
+    func testBackgroundSafetyGuardRejectsWithoutAnyPreferenceRequest() async throws {
+        MockURLProtocol.handler = { _ in (200, try JSONEncoder().encode(PreviewFixtures.dashboard)) }
+        let api = api(foreground: { false }); await api.loadDashboard(); MockURLProtocol.requests = []
+        let s = try student()
+        do { _ = try await api.saveClasseraSMSPreference(s.phone,change:.init(student:s,subscription:s.subscriptions[0],confirmed:false,evidence:"Recipient opted out today")); XCTFail("Expected cancellation") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertTrue(MockURLProtocol.requests.isEmpty)
     }
     func testNativeSMSListAndSingleConfirmationLayoutsNeverSave() async throws {
         let detail = try data(object()); let list = try data(["version":1,"production_approved":false,"classes":[["id":"12F","class_name":"12F"]],"students":[object()]])
