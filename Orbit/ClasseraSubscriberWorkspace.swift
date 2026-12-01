@@ -47,7 +47,7 @@ struct ClasseraSubscriberWorkspace: View {
                         if let error { Text(error).foregroundStyle(.orange); Button("Retry") { Task { await load() } }.disabled(busy) }
                     }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
                     ForEach(Array(students.enumerated()), id: \.element.id) { index, student in
-                        NavigationLink { ClasseraDeliveryDetail(api: api, phone: student.phone, onSave: { saved[$0.phone] = $0 }) } label: {
+                        NavigationLink { ClasseraSubscriberProfile(api: api, phone: student.phone, onSave: { saved[$0.phone] = $0 }) } label: {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(student.name.isEmpty ? student.phone : student.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
@@ -96,7 +96,7 @@ struct ClasseraSubscriberWorkspace: View {
     }
 }
 
-struct ClasseraDeliveryDetail: View {
+struct ClasseraSubscriberProfile: View {
     @ObservedObject var api: ServerAPI
     let phone: String
     var onSave: (ClasseraSMSStudent) -> Void = { _ in }

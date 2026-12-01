@@ -114,9 +114,9 @@ import UIKit
         let api = api()
         try await capture("classera-whatsapp-tab",content:ClasseraSubscriberWorkspace(api:api))
         try await capture("classera-sms-tab",content:ClasseraSubscriberWorkspace(api:api,initialChannel:.sms))
-        try await capture("classera-exclusive-channels",content:ClasseraDeliveryDetail(api:api,phone:"201000000001"))
-        try await capture("classera-sms-profile",content:ClasseraDeliveryDetail(api:api,phone:"201000000002"))
-        try await capture("classera-channel-large-type",content:ClasseraDeliveryDetail(api:api,phone:"201000000001").environment(\.dynamicTypeSize,.accessibility3))
+        try await capture("classera-exclusive-channels",content:ClasseraSubscriberProfile(api:api,phone:"201000000001"))
+        try await capture("classera-sms-profile",content:ClasseraSubscriberProfile(api:api,phone:"201000000002"))
+        try await capture("classera-channel-large-type",content:ClasseraSubscriberProfile(api:api,phone:"201000000001").environment(\.dynamicTypeSize,.accessibility3))
         XCTAssertTrue(MockURLProtocol.requests.allSatisfy { $0.httpMethod == "GET" })
     }
     func testBriefAppSwitchKeepsTheDirectoryWithoutAnotherRead() async throws {
