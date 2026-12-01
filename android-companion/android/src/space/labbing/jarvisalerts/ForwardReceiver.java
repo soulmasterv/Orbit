@@ -39,11 +39,12 @@ public class ForwardReceiver extends BroadcastReceiver {
 
     static void send(Context c,String from,String body,long at)throws Exception{
 
-        SmsManager sms = ForwardControls.sms(c);
+        boolean whatsapp="whatsapp".equals(AlertService.prefs(c).getString("forwardDelivery","sms"));
+        SmsManager sms = whatsapp?null:ForwardControls.sms(c);
         String format=AlertService.prefs(c).getString("forwardMessageFormat","sender");
-        ArrayList<String> parts = sms.divideMessage(ForwardFormat.format(format,from,body));
+        ArrayList<String> parts = whatsapp?new ArrayList<>():sms.divideMessage(ForwardFormat.format(format,from,body));
         synchronized(AlertService.LOCK){
-            String blocked = ForwardControls.reason(c, parts.size());
+            String blocked = whatsapp?ForwardControls.whatsappReason(c):ForwardControls.reason(c, parts.size());
             if (blocked != null) {
                 ActivityTimeline.record(c, blocked);
                 AlertService.prefs(c).edit().putString("forwardBlockReason", blocked).commit();
@@ -75,8 +76,9 @@ public class ForwardReceiver extends BroadcastReceiver {
         }
 
         String id="local-"+UUID.randomUUID();
+        if(whatsapp){ForwardOutbox.enqueue(c,id,from,body);return;}
 
-        synchronized(AlertService.LOCK){AlertService.prefs(c).edit().putString("lastForwardId",id).putInt("lastForwardParts",parts.size()).putLong("lastForwardAt",System.currentTimeMillis()).putString("forwardStatus","Sending; awaiting carrier result.").putString("lastForwardResult","sending").commit();}
+        synchronized(AlertService.LOCK){AlertService.prefs(c).edit().putString("lastForwardId",id).putString("lastForwardTransport","sms").putInt("lastForwardParts",parts.size()).putLong("lastForwardAt",System.currentTimeMillis()).putString("forwardStatus","Sending; awaiting carrier result.").putString("lastForwardResult","sending").commit();}
         ForwardHistory.record(c,id,"sending",parts.size(),0);
 
         ArrayList<PendingIntent> sent=new ArrayList<>(),delivered=new ArrayList<>();
@@ -90,7 +92,7 @@ public class ForwardReceiver extends BroadcastReceiver {
         }
 
         synchronized(AlertService.LOCK){
-        String blocked = ForwardControls.reason(c, parts.size());
+        String blocked = whatsapp?ForwardControls.whatsappReason(c):ForwardControls.reason(c, parts.size());
         if (blocked != null || !ForwardControls.reserve(c, parts.size())) {
             ForwardHistory.record(c,id,"cancelled",parts.size(),0);
             AlertService.prefs(c).edit().putString("lastForwardResult","cancelled").commit();

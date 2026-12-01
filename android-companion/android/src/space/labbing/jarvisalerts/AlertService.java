@@ -120,7 +120,7 @@ public class AlertService extends Service {
 
         JSONObject result;
 
-        try{result=request(new JSONObject().put("device",device).put("acks",acknowledgments).put("mode",prefs(this).getString("notificationMode","web")).put("pilot_revision",prefs(this).getInt("pilotRevision",0)).put("forward_enabled",prefs(this).getBoolean("forwardEnabled",false)).put("diagnostics",diagnostics()).put("phone_delivery",prefs(this).getString("phoneAlertDelivery","web")).put("phone_fallback",prefs(this).getBoolean("phoneAlertFallback",true)));}
+        try{result=request(new JSONObject().put("device",device).put("acks",acknowledgments).put("mode",prefs(this).getString("notificationMode","web")).put("pilot_revision",prefs(this).getInt("pilotRevision",0)).put("forward_enabled",prefs(this).getBoolean("forwardEnabled",false)).put("diagnostics",diagnostics()).put("phone_delivery",prefs(this).getString("phoneAlertDelivery","web")).put("phone_fallback",prefs(this).getBoolean("phoneAlertFallback",true)).put("forwards",ForwardOutbox.next(this)).put("forward_active","whatsapp".equals(prefs(this).getString("forwardDelivery","sms")) && ForwardControls.whatsappReason(this)==null));}
 
         catch(Exception e){if(failures==0)ActivityTimeline.record(this,"Server connection lost");failures++;String detail=e.getMessage()!=null&&e.getMessage().startsWith("HTTP ")?e.getMessage():e.getClass().getSimpleName();prefs(this).edit().putString("lastConnectionError",detail).apply();status("Connection failed: "+detail);if(failures>=3&&!unreachable&&prefs(this).getBoolean("pairedOnce",false)){unreachable=true;prefs(this).edit().putBoolean("unreachable",true).commit();ActivityTimeline.record(this,"Endpoint unavailable; phone alert delivery awaits the incident router");}return;}
 
@@ -129,6 +129,7 @@ public class AlertService extends Service {
         prefs(this).edit().putBoolean("whatsappReady",result.optBoolean("whatsapp_ready",false)).putBoolean("channelSynced",true)
             .putBoolean("phoneAlertSynced", result.has("notification_history") && result.optString("phone_delivery").equals(prefs(this).getString("phoneAlertDelivery","web")) && result.optBoolean("phone_fallback") == prefs(this).getBoolean("phoneAlertFallback",true))
             .putString("phoneNotificationHistory", result.optJSONArray("notification_history")==null?prefs(this).getString("phoneNotificationHistory","[]"):result.optJSONArray("notification_history").toString()).apply();
+        ForwardOutbox.accept(this,result.optJSONArray("forward_results"));
         JSONObject control=result.optJSONObject("phone_control");
         if(control!=null){synchronized(LOCK){
             int revision=control.optInt("revision",0);String mode=control.optString("mode","");

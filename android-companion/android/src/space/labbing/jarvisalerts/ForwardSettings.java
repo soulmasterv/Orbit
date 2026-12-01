@@ -11,6 +11,20 @@ import java.math.BigDecimal;
 import java.util.*;
 
 final class ForwardSettings {
+    static void delivery(Activity activity) {
+        String current=AlertService.prefs(activity).getString("forwardDelivery","sms");
+        new AlertDialog.Builder(activity).setTitle("Forwarding delivery").setSingleChoiceItems(new String[]{"SMS - uses SIM credit","WhatsApp - uses internet"},"whatsapp".equals(current)?1:0,(dialog,index)->{
+            dialog.dismiss();
+            if(index==1&&AlertService.prefs(activity).getString("key","").isEmpty()){Toast.makeText(activity,"Pair Orbit Phone first.",Toast.LENGTH_LONG).show();return;}
+            new AlertDialog.Builder(activity).setTitle(index==1?"Forward new SMS to WhatsApp?":"Use SMS forwarding?")
+                .setMessage(index==1?"Message text, including any codes, is sent through your paired Ubuntu server to the owner's configured WhatsApp recipient. Monitoring will start. The encrypted queue expires after ten minutes. No automatic SMS fallback; existing messages are not resent.":"New forwards use the selected SIM and may cost credit. Existing messages are not resent.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Use delivery",(d,w)->{
+                    synchronized(AlertService.LOCK){android.content.SharedPreferences.Editor edit=AlertService.prefs(activity).edit().putString("forwardDelivery",index==1?"whatsapp":"sms");if(index==1)edit.putBoolean("enabled",true);edit.commit();}
+                    if(index==1)activity.startForegroundService(new android.content.Intent(activity,AlertService.class).setAction("space.labbing.jarvisalerts.REFRESH"));
+                    ActivityTimeline.record(activity,"Forwarding delivery changed");
+                }).show();
+        }).setNegativeButton("Cancel",null).show();
+    }
     static void format(Activity activity) {
         String[] values={"sender","plain","spaced"};
         String current=AlertService.prefs(activity).getString("forwardMessageFormat","sender");
