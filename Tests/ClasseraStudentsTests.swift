@@ -306,7 +306,25 @@ final class ClasseraStudentsTests: XCTestCase {
             return value
         }
         let directoryData = try JSONSerialization.data(withJSONObject: ["version": 1, "students": examples])
+        let channelExamples: [[String: Any]] = examples.map { example in
+            var value = example
+            let rows = example["subscriptions"] as? [[String: Any]] ?? []
+            value["name"] = rows.first?["name"] as? String ?? "Sample student"
+            value["identity_revision"] = String(repeating: "a", count: 64)
+            value["subscriptions"] = rows.map { original -> [String: Any] in
+                var row = original
+                row["can_opt_in"] = original["status"] as? String == "active" && example["activity_status"] as? String == "allowed"
+                row["sms"] = ["opted_in": false, "revision": "fixture", "verified_at": NSNull(), "evidence": NSNull()]
+                row["channels"] = ["selected": "whatsapp", "revision": String(repeating: "b", count: 64), "whatsapp_enabled": true,
+                    "sms_enabled": false, "sms_ready": false, "sms_blocks": ["production_disabled", "sms_authorization_missing", "number_unverified"]]
+                return row
+            }
+            return value
+        }
+        let channelData = try JSONSerialization.data(withJSONObject: ["version": 1, "production_approved": false, "exclusive_channels": true,
+            "classes": [["id": "12F", "class_name": "12F"], ["id": "12E", "class_name": "12E"]], "students": channelExamples])
         MockURLProtocol.handler = { request in
+            if request.url?.path == "/api/classera/sms/subscribers/channels" { return (200, channelData) }
             if request.url?.path == "/api/classera-students" {
                 return (200, directoryData)
             }
@@ -327,10 +345,12 @@ final class ClasseraStudentsTests: XCTestCase {
             DispatchQueue.main.asyncAfter(deadline: .now()+1) { laidOut.fulfill() }
             await fulfillment(of: [laidOut], timeout: 5)
             window.layoutIfNeeded()
-            XCTAssertTrue(MockURLProtocol.requests.contains { $0.url?.path == (name == "classera-student-controls" ? "/api/classera-students/201000000001" : "/api/classera-students") })
+            let expectedPath = name.hasPrefix("student-databases") ? "/api/classera/sms/subscribers/channels" : name == "classera-student-controls" ? "/api/classera-students/201000000001" : "/api/classera-students"
+            XCTAssertTrue(MockURLProtocol.requests.contains { $0.url?.path == expectedPath })
             let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
             let attachment = XCTAttachment(image: image); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
             window.isHidden = true
+            window.rootViewController = nil
         }
     }
     func testGroupedClasseraStudentDetailsWithWindowIPhoneLayouts() async throws {
