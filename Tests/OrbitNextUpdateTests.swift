@@ -98,13 +98,26 @@ final class OrbitWindowLoadingTests: XCTestCase {
     }
     func testConcurrentWindowChecksCoalesceWithoutMutations() async {
         let api = api(); var calls = 0
+        let requested = expectation(description: "Both window checks requested"); requested.expectedFulfillmentCount = 2
+        let fetching = expectation(description: "First window fetch is held open")
+        var released = false
+        var waiters: [CheckedContinuation<Void, Never>] = []
         let store = ClasseraWindowStore(fetch: { phone in
             calls += 1
-            await Task.yield()
+            if calls == 1 { fetching.fulfill() }
+            await withCheckedContinuation { waiter in
+                if released { waiter.resume() } else { waiters.append(waiter) }
+            }
             return self.response(phone)
         })
-        async let first: Void = store.refresh(api: api, phone: "201000000001")
-        async let second: Void = store.refresh(api: api, phone: "201000000001")
+        @MainActor func request() async {
+            requested.fulfill()
+            await store.refresh(api: api, phone: "201000000001")
+        }
+        async let first: Void = request()
+        async let second: Void = request()
+        await fulfillment(of: [requested, fetching], timeout: 3)
+        released = true; waiters.forEach { $0.resume() }; waiters.removeAll()
         _ = await (first, second)
         XCTAssertEqual(calls, 1)
         XCTAssertTrue(MockURLProtocol.requests.isEmpty)
