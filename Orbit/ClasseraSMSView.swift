@@ -113,7 +113,7 @@ struct ClasseraSMSDetailView: View {
         guard active, !busy else { return }; let epoch = generation; busy = true
         defer { if epoch == generation { busy = false } }
         do { let result = try await api.classeraSMSStudent(phone); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; error = nil }
-        catch { guard epoch == generation, active, !Task.isCancelled else { return }; error = "SMS preference could not be refreshed. Try again." }
+        catch { guard epoch == generation, active, !Task.isCancelled else { return }; self.error = "SMS preference could not be refreshed. Try again." }
     }
 }
 
@@ -165,7 +165,7 @@ struct ClasseraSMSEditView: View {
     private func save() async {
         guard !busy, !uncertain, change.valid, api.canControl, phase == .active else { return }; busy = true; defer { busy = false }
         do { _ = try await api.saveClasseraSMSPreference(student.phone, change: change); finished(); dismiss() }
-        catch ClasseraDirectoryFailure.conflict { uncertain = true; error = "The subscriber or preference changed. Close, refresh, and record a new consent review." }
-        catch { uncertain = true; error = "Saving was not confirmed. Close and refresh before trying again; this request will not be retried." }
+        catch ClasseraDirectoryFailure.conflict { uncertain = true; self.error = "The subscriber or preference changed. Close, refresh, and record a new consent review." }
+        catch { uncertain = true; self.error = "Saving was not confirmed. Close and refresh before trying again; this request will not be retried." }
     }
 }
