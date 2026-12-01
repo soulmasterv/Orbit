@@ -666,14 +666,72 @@ final class ServerAPI: ObservableObject {
         return result.students
     }
     func classeraSMSDirectory() async throws -> ClasseraSMSDirectory {
-        let data = try await classeraDirectoryData(path: "/api/classera/sms/subscribers")
+        let data = try await classeraChannelData("/api/classera/sms/subscribers")
         let value = try JSONDecoder().decode(ClasseraSMSDirectory.self, from: data)
         guard value.version == 1 else { throw ClasseraDirectoryFailure.uncertain }
         return value
     }
+    private func classeraChannelData(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
+        guard accessAllowed, !previewMode, !Task.isCancelled else { throw CancellationError() }
+        let context = latestReportsContext, epoch = studentsAccessGeneration
+        let result: (Data, URLResponse)
+        do {
+            if method == "GET" { result = try await get(path: path) }
+            else {
+                var command = try request(path: path, method: method)
+                command.httpBody = body; command.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                result = try await session.data(for: command)
+            }
+        } catch { if method != "GET" { throw ClasseraDirectoryFailure.uncertain }; throw error }
+        guard accessAllowed, context == latestReportsContext, epoch == studentsAccessGeneration, !Task.isCancelled else {
+            if method == "GET" { throw CancellationError() }
+            throw ClasseraDirectoryFailure.uncertain
+        }
+        guard let response = result.1 as? HTTPURLResponse else { throw ClasseraDirectoryFailure.uncertain }
+        if response.statusCode == 409 { throw ClasseraDirectoryFailure.conflict }
+        guard response.statusCode == 200 else { throw HTTPFailure(status: response.statusCode) }
+        return result.0
+    }
+    func classeraChannelDirectory() async throws -> ClasseraSMSDirectory {
+        let data: Data
+        do { data = try await classeraChannelData("/api/classera/sms/subscribers/channels") }
+        catch let failure as HTTPFailure where [404,405,422].contains(failure.status) {
+            return try await classeraSMSDirectory()
+        }
+        let value = try JSONDecoder().decode(ClasseraSMSDirectory.self, from: data)
+        guard value.version == 1, value.exclusive_channels == true,
+              value.students.allSatisfy({ $0.subscriptions.allSatisfy { $0.channels?.valid == true } }) else { throw ClasseraDirectoryFailure.uncertain }
+        return value
+    }
+    func classeraChannelStudent(_ phone: String) async throws -> ClasseraSMSStudent {
+        guard ClasseraPhone.valid(phone) else { throw CancellationError() }
+        let data: Data
+        do { data = try await classeraChannelData("/api/classera/sms/subscribers/" + phone + "/channels") }
+        catch let failure as HTTPFailure where [404,405,422].contains(failure.status) {
+            return try await classeraSMSStudent(phone)
+        }
+        let value = try JSONDecoder().decode(ClasseraSMSStudent.self, from: data)
+        guard value.phone == phone, value.subscriptions.allSatisfy({ $0.channels?.valid == true }) else { throw ClasseraDirectoryFailure.uncertain }
+        return value
+    }
+    func setClasseraChannel(_ phone: String, change: ClasseraChannelChange) async throws -> ClasseraSMSStudent {
+        guard ClasseraPhone.valid(phone), change.valid, canControl, !actionBusy else { throw CancellationError() }
+        let context = latestReportsContext, epoch = studentsAccessGeneration, endpoint = activeBaseURL
+        actionBusy = true; defer { actionBusy = false }
+        try await authorizeConfirmed("Switch this class report’s delivery channel. Class membership stays unchanged.")
+        try await DeviceAuthorization.waitForCallForeground(isForeground: phonePilotIsForeground, mayContinue: {
+            self.accessAllowed && context == self.latestReportsContext && epoch == self.studentsAccessGeneration && endpoint == self.activeBaseURL && !Task.isCancelled
+        })
+        guard accessAllowed, context == latestReportsContext, epoch == studentsAccessGeneration, endpoint == activeBaseURL else { throw CancellationError() }
+        let data = try await classeraChannelData("/api/classera/sms/subscribers/" + phone + "/channels", method: "POST", body: JSONEncoder().encode(change))
+        let value = try JSONDecoder().decode(ClasseraSMSStudent.self, from: data)
+        guard value.phone == phone, let saved = value.subscriptions.first(where: { $0.class_name == change.class_name }), saved.channels?.valid == true, saved.channels?.selected == change.channel else { throw ClasseraDirectoryFailure.uncertain }
+        guard change.channel == .sms ? (saved.sms.opted_in && saved.sms.verified_at != nil) : !saved.sms.opted_in else { throw ClasseraDirectoryFailure.uncertain }
+        return value
+    }
     func classeraSMSStudent(_ phone: String) async throws -> ClasseraSMSStudent {
         guard ClasseraPhone.valid(phone) else { throw CancellationError() }
-        let data = try await classeraDirectoryData(path: "/api/classera/sms/subscribers/" + phone)
+        let data = try await classeraChannelData("/api/classera/sms/subscribers/" + phone)
         let value = try JSONDecoder().decode(ClasseraSMSStudent.self, from: data)
         guard value.phone == phone else { throw ClasseraDirectoryFailure.uncertain }
         return value

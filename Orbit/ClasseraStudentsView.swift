@@ -23,7 +23,7 @@ struct StudentDatabasesView: View {
             }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)
             switch directory {
             case .school: StudentsView(api: api, store: schoolStore, embedded: true)
-            case .classera: ClasseraStudentsView(api: api, embedded: true)
+            case .classera: ClasseraSubscriberWorkspace(api: api)
             case .calls: StudentCallsView(api: api)
             }
         }
@@ -123,7 +123,6 @@ struct ClasseraStudentsView: View {
                 NavigationLink { ClasseraMonitoringView(api: api) } label: { Label("Monitoring", systemImage: "chart.bar.xaxis") }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                NavigationLink { ClasseraSMSView(api: api) } label: { Label("SMS subscribers", systemImage: "message") }
                 NavigationLink("Actions") { ClasseraActionsView(api: api) }
                     .disabled(!api.accessAllowed)
                     .accessibilityLabel("Classera actions")
@@ -245,9 +244,6 @@ struct ClasseraStudentEditor: View {
                 }
                 subscriptionsSection.id("subscriptions")
                 messagingSection.id("messaging")
-                NavigationLink { ContactCallsView(api: api, phone: phone) } label: {
-                    Label("Calls", systemImage: "phone")
-                }.disabled(!api.accessAllowed)
                 managementSection.id("management")
                 Button { Task { await reload() } } label: {
                     Label("Reload from server", systemImage: "arrow.clockwise")

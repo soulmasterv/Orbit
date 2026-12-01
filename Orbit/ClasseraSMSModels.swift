@@ -3,6 +3,7 @@ import Foundation
 struct ClasseraSMSDirectory: Decodable {
     struct ClassItem: Decodable, Identifiable { let id: String; let class_name: String }
     let version: Int; let production_approved: Bool; let students: [ClasseraSMSStudent]; let classes: [ClassItem]
+    let exclusive_channels: Bool?
 }
 struct ClasseraSMSStudent: Decodable, Identifiable {
     struct Subscription: Decodable, Identifiable {
@@ -10,6 +11,30 @@ struct ClasseraSMSStudent: Decodable, Identifiable {
             let opted_in: Bool; let revision: String; let verified_at: Double?; let evidence: String?
         }
         let class_name: String; let name: String?; let status: String; let can_opt_in: Bool; let sms: Preference
+        let channels: ClasseraChannelState?
+        let ai_enabled: ClasseraSMSField?
+        var aiLabel: String {
+            switch ai_enabled {
+            case .number(let n)?: return n == 1 ? "AI" : n == 0 ? "No AI" : "Unavailable"
+            case .flag(let b)?: return b ? "AI" : "No AI"
+            case .null?: return "Not set"
+            default: return "Unavailable"
+            }
+        }
+        var statusLabel: String {
+            switch status {
+            case "active": return "Active"
+            case "paused": return "Paused"
+            case "opted_out": return "Opted out"
+            case "waiting_for_class": return "Waiting"
+            case "disabled": return "Inactive"
+            default: return "Unavailable"
+            }
+        }
+        var directoryLabel: String {
+            "\(class_name) · \(channels == nil ? "Channel unavailable" : aiLabel)\(status == "active" ? "" : " · " + statusLabel)"
+        }
+        var aiStateLabel: String { aiLabel == "AI" ? "On" : aiLabel == "No AI" ? "Off" : aiLabel }
         var id: String { class_name }
     }
     let phone: String; let name: String; let activity_status: String; let identity_revision: String

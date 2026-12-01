@@ -19,6 +19,13 @@ struct OrbitChangelogEntry: Identifiable {
     let title: String
     let changes: [String]
     static let entries: [Self] = [
+        .init(id: "2026-12-classera-channels", title: "WhatsApp and SMS subscribers", changes: [
+            "Separate WhatsApp and SMS sections reuse the same contact names, numbers and class assignments.",
+            "Move one class’s report delivery between channels with a confirmed, atomic change. Both channels cannot be selected together.",
+            "SMS moves use one consent and number-ownership review, with no checkboxes. Production SMS remains off until separately approved.",
+            "Delivery history and class assignment have their own entries. Calls has been removed from Classera student details.",
+            "Recent subscriber screens stay available through brief app switches. Manual refresh and post-edit verification remain available."
+        ]),
         .init(id: "2026-11-session-read-cache", title: "Faster navigation and quieter loading", changes: [
             "Classera students and the default key-usage summary preload after unlocking, without delaying Home or starting voice, reports or messages.",
             "Reopening student directories, usage filters, delivery pages and Downloads reuses recent read-only data instead of starting from an empty screen.",

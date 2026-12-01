@@ -1,0 +1,214 @@
+import SwiftUI
+
+struct ClasseraSubscriberWorkspace: View {
+    @ObservedObject var api: ServerAPI
+    var initialChannel: ClasseraReportChannel = .whatsapp
+    @Environment(\.scenePhase) private var phase
+    @State private var selected = ClasseraReportChannel.whatsapp
+    @State private var appeared = false
+    @State private var value: ClasseraSMSDirectory?
+    @State private var saved: [String: ClasseraSMSStudent] = [:]
+    @State private var search = ""
+    @State private var klass = ""
+    @State private var busy = false
+    @State private var error: String?
+    @State private var generation = UUID()
+    @State private var loadedContext: UUID?
+    @State private var loadedRevision = -1
+    @State private var loadedAt: Date?
+    private var active: Bool { api.accessAllowed && phase != .background }
+    private var identities: [ClasseraSMSStudent] { (value?.students ?? []).map { saved[$0.phone] ?? $0 } }
+    private func subscriptions(_ student: ClasseraSMSStudent, channel: ClasseraReportChannel) -> [ClasseraSMSStudent.Subscription] {
+        student.subscriptions.filter { (klass.isEmpty || $0.class_name == klass) && ($0.channels?.selected == channel || ($0.channels == nil && channel == .whatsapp)) }
+    }
+    private func count(_ channel: ClasseraReportChannel) -> Int { identities.filter { !subscriptions($0, channel: channel).isEmpty }.count }
+    private var students: [ClasseraSMSStudent] {
+        identities.filter { student in
+            (search.isEmpty || "\(student.name) \(student.phone)".localizedCaseInsensitiveContains(search)) &&
+            (!subscriptions(student, channel: selected).isEmpty || (student.subscriptions.isEmpty && selected == .whatsapp && klass.isEmpty))
+        }
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 26) {
+                channelTab(.whatsapp); channelTab(.sms); Spacer(minLength: 0)
+            }.padding(.horizontal, 20).overlay(alignment: .bottom) { Divider().padding(.horizontal, 20) }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    VStack(spacing: 12) {
+                        StudentSearchField(text: $search)
+                        HStack {
+                            Text("\(students.count) subscribers").font(.caption).foregroundStyle(StudentPalette.secondary)
+                            Spacer()
+                            Picker("Class", selection: $klass) { Text("All classes").tag(""); ForEach(value?.classes ?? []) { Text($0.class_name).tag($0.class_name) } }.labelsHidden()
+                        }
+                        if selected == .sms, value?.production_approved == false { Text("SMS sending is off pending approval.").font(.caption).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading) }
+                        if busy && value == nil { ProgressView("Loading subscribers…") }
+                        if let error { Text(error).foregroundStyle(.orange); Button("Retry") { Task { await load() } }.disabled(busy) }
+                    }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
+                    ForEach(Array(students.enumerated()), id: \.element.id) { index, student in
+                        NavigationLink { ClasseraDeliveryDetail(api: api, phone: student.phone, onSave: { saved[$0.phone] = $0 }) } label: {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(student.name.isEmpty ? student.phone : student.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                                    Text(student.phone).font(.subheadline).monospacedDigit().foregroundStyle(StudentPalette.secondary)
+                                    Text(student.subscriptions.isEmpty ? "No class assigned" : subscriptions(student, channel: selected).map(\.directoryLabel).joined(separator: "   ")).font(.caption).foregroundStyle(StudentPalette.secondary)
+                                    if student.activity_status != "allowed" { Text(student.activity_status.capitalized).font(.caption).foregroundStyle(.orange) }
+                                }.frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(StudentPalette.secondary)
+                            }.padding(.vertical, 19).padding(.horizontal, 20).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        Divider().padding(.horizontal, 20)
+                    }
+                    if !busy && error == nil && students.isEmpty { ContentUnavailableView(selected == .sms ? "No SMS subscribers" : "No matching subscribers", systemImage: "person.2", description: Text(selected == .sms ? "Move a subscriber from WhatsApp. Their identity and classes stay the same." : "Try another name, phone or class.")) }
+                }
+            }.refreshable { await load() }
+        }
+        .modifier(StudentAppearance())
+        .navigationTitle("Classera").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                NavigationLink { ClasseraActionsView(api: api) } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("Classera actions")
+            }
+        }
+        .onAppear { if !appeared { selected = initialChannel; appeared = true } }
+        .task(id: "\(api.latestReportsContext)|\(active)|\(api.classeraDirectoryRevision)") {
+            generation = UUID(); busy = false
+            if loadedContext != api.latestReportsContext || (!api.accessAllowed && !api.retainsReadSnapshots) {
+                value = nil; saved = [:]; error = nil; search = ""; loadedAt = nil; loadedContext = api.latestReportsContext
+            }
+            if active && (value == nil || loadedRevision != api.classeraDirectoryRevision || Date().timeIntervalSince(loadedAt ?? .distantPast) > 120) { await load() }
+        }
+    }
+    private func channelTab(_ channel: ClasseraReportChannel) -> some View {
+        Button { selected = channel } label: {
+            HStack(spacing: 7) { Text(channel.title).font(.subheadline.weight(selected == channel ? .semibold : .regular)); Text("\(count(channel))").font(.caption).foregroundStyle(StudentPalette.secondary) }
+                .foregroundStyle(selected == channel ? .white : StudentPalette.secondary).padding(.vertical, 13)
+                .overlay(alignment: .bottom) { if selected == channel { Rectangle().fill(Color.blue).frame(height: 2) } }
+        }.buttonStyle(.plain).accessibilityAddTraits(selected == channel ? .isSelected : [])
+    }
+    private func load() async {
+        guard active, !busy else { return }; let epoch = generation; busy = true
+        defer { if epoch == generation { busy = false } }
+        do { let result = try await api.classeraChannelDirectory(); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; saved = [:]; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision }
+        catch { guard epoch == generation, active, !Task.isCancelled else { return }; self.error = "Subscribers could not be loaded. Check the Orbit connection and retry." }
+    }
+}
+
+struct ClasseraDeliveryDetail: View {
+    @ObservedObject var api: ServerAPI
+    let phone: String
+    var onSave: (ClasseraSMSStudent) -> Void = { _ in }
+    var body: some View { ClasseraChannelControls(api: api, phone: phone, onSave: onSave) }
+}
+
+struct ClasseraChannelControls: View {
+    @ObservedObject var api: ServerAPI
+    let phone: String
+    var onSave: (ClasseraSMSStudent) -> Void = { _ in }
+    @Environment(\.scenePhase) private var phase
+    @State private var value: ClasseraSMSStudent?
+    @State private var pending: ClasseraChannelChange?
+    @State private var busy = false
+    @State private var uncertain = false
+    @State private var error: String?
+    @State private var generation = UUID()
+    @State private var loadedContext: UUID?
+    @State private var loadedRevision = -1
+    @State private var loadedAt: Date?
+    @State private var writing = false
+    private var active: Bool { api.accessAllowed && phase != .background }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 25) {
+                if let value {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(value.name.isEmpty ? value.phone : value.name).font(.title2.weight(.semibold))
+                        Text(value.phone).font(.subheadline).monospacedDigit().foregroundStyle(.secondary).textSelection(.enabled)
+                    }.padding(.top, 18)
+                    ForEach(value.subscriptions) { sub in
+                        VStack(alignment: .leading, spacing: 13) {
+                            caption("Daily report")
+                            HStack { Text(sub.class_name).font(.headline); Spacer(); Text(sub.channels?.selected.title ?? "Unavailable").font(.subheadline).foregroundStyle(.blue) }
+                            VStack(spacing: 0) {
+                                detailRow("Subscription", sub.statusLabel)
+                                Divider()
+                                detailRow("AI analysis", sub.aiStateLabel)
+                            }.padding(.horizontal, 16).background(StudentPalette.surface, in: RoundedRectangle(cornerRadius: 16))
+                            if let state = sub.channels, state.valid {
+                                let destination: ClasseraReportChannel = state.selected == .sms ? .whatsapp : .sms
+                                Button { choose(destination, value, sub) } label: {
+                                    HStack { Text("Move to \(destination.title)").fontWeight(.semibold); Spacer(); Image(systemName: "arrow.right") }
+                                        .padding(16).frame(maxWidth: .infinity).background(Color.blue.opacity(0.16), in: RoundedRectangle(cornerRadius: 13))
+                                }.buttonStyle(.plain).foregroundStyle(.blue).disabled(busy || uncertain || !api.canControl || phase != .active)
+                                if state.selected == .sms, let reason = state.smsStatus { Text(reason).font(.caption).foregroundStyle(.orange) }
+                            } else { Text("Channel switching needs the server update.").font(.caption).foregroundStyle(.orange) }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        caption("History")
+                        NavigationLink { ClasseraChannelHistoryView(api: api, phone: phone) } label: { navigationRow("Delivery history") }.buttonStyle(.plain)
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        caption("Classes")
+                        NavigationLink { ClasseraStudentEditor(api: api, phone: phone) } label: { navigationRow("Manage class assignment") }.buttonStyle(.plain)
+                    }
+                }
+                if busy { ProgressView(value == nil ? "Loading subscriber…" : "Moving subscriber…") }
+                if let error { Text(error).foregroundStyle(.orange); Button("Refresh") { Task { await load() } }.disabled(busy) }
+            }.padding(.horizontal, 22).padding(.bottom, 28)
+        }
+        .modifier(StudentAppearance())
+        .navigationTitle("Subscriber").navigationBarTitleDisplayMode(.inline)
+        .refreshable { await load() }
+        .confirmationDialog("Move report delivery?", isPresented: Binding(get: { pending != nil }, set: { if !$0 && !busy { pending = nil } }), titleVisibility: .visible) {
+            if let pending { Button("Move to \(pending.channel.title)") { Task { await save(pending) } } }
+            Button("Cancel", role: .cancel) { pending = nil }
+        } message: {
+            if let pending { Text("\(pending.class_name) · \(phone)\nReports will use \(pending.channel.title) only. Class membership and AI preference stay unchanged.\(pending.channel == .sms ? "\nBy confirming, you confirm the recipient agreed to SMS and controls this number. This records a fresh consent review. Production SMS remains off until separately approved." : "")") }
+        }
+        .task(id: "\(api.latestReportsContext)|\(active)|\(api.classeraDirectoryRevision)") {
+            generation = UUID(); busy = false; pending = nil
+            if writing { writing = false; uncertain = true; error = "Refresh to verify the last move before trying again." }
+            if loadedContext != api.latestReportsContext || (!api.accessAllowed && !api.retainsReadSnapshots) {
+                value = nil; uncertain = false; error = nil; loadedAt = nil; loadedContext = api.latestReportsContext
+            }
+            if active && (value == nil || uncertain || loadedRevision != api.classeraDirectoryRevision || Date().timeIntervalSince(loadedAt ?? .distantPast) > 120) { await load() }
+        }
+    }
+    private func caption(_ text: String) -> some View { Text(text).font(.caption).foregroundStyle(.secondary).textCase(.uppercase) }
+    private func detailRow(_ title: String, _ detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline) { Text(title); Spacer(); Text(detail).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }.font(.subheadline).padding(.vertical, 17)
+    }
+    private func navigationRow(_ text: String) -> some View {
+        HStack { Text(text).foregroundStyle(.blue); Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary) }
+            .font(.subheadline).padding(18).background(StudentPalette.surface, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+    }
+    private func choose(_ channel: ClasseraReportChannel, _ student: ClasseraSMSStudent, _ subscription: ClasseraSMSStudent.Subscription) {
+        guard !busy, !uncertain else { return }; pending = .init(student: student, subscription: subscription, channel: channel)
+    }
+    private func load() async {
+        guard active, !busy else { return }; let epoch = generation; busy = true
+        defer { if epoch == generation { busy = false } }
+        do { let result = try await api.classeraChannelStudent(phone); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; uncertain = false; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision; onSave(result) }
+        catch { guard epoch == generation, active, !Task.isCancelled else { return }; self.error = "Channels could not be refreshed. Try again." }
+    }
+    private func save(_ change: ClasseraChannelChange) async {
+        guard active, phase == .active, !busy, !uncertain, change.valid else { return }; let epoch = generation; busy = true; writing = true
+        defer { if epoch == generation { busy = false; pending = nil; writing = false } }
+        do { let result = try await api.setClasseraChannel(phone, change: change); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; onSave(result); error = nil; loadedAt = Date() }
+        catch { guard epoch == generation, active, !Task.isCancelled else { return }; uncertain = true; self.error = "The switch was not confirmed. Refresh before trying again. No automatic retry will be made." }
+    }
+}
+
+struct ClasseraChannelHistoryView: View {
+    @ObservedObject var api: ServerAPI
+    let phone: String
+    var body: some View {
+        List {
+            NavigationLink("WhatsApp") { ClasseraMonitoringView(api: api, initialTab: 1, initialSearch: phone) }
+            NavigationLink("SMS") { ClasseraSMSDetailView(api: api, phone: phone) }
+        }.navigationTitle("Delivery history").navigationBarTitleDisplayMode(.inline)
+    }
+}

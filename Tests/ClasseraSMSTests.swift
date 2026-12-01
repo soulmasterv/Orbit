@@ -107,12 +107,11 @@ import UIKit
         XCTAssertGreaterThanOrEqual(checks,2)
         XCTAssertEqual(MockURLProtocol.requests.map(\.httpMethod),["POST","GET"])
     }
-    func testNativeSMSListAndSingleConfirmationLayoutsNeverSave() async throws {
-        let detail = try data(object()); let list = try data(["version":1,"production_approved":false,"classes":[["id":"12F","class_name":"12F"]],"students":[object()]])
-        MockURLProtocol.handler = { request in XCTAssertEqual(request.httpMethod,"GET"); return (200,request.url!.path.hasSuffix("subscribers") ? list : detail) }
-        let api = api(); let student = try student()
-        try await capture("classera-sms-subscribers-dark",content:ClasseraSMSView(api:api))
-        try await capture("classera-sms-single-confirmation-dark",content:ClasseraSMSEditView(api:api,student:student,subscription:student.subscriptions[0],finished:{}))
+    func testNativeSMSHistoryLayoutNeverSaves() async throws {
+        let detail = try data(object())
+        MockURLProtocol.handler = { request in XCTAssertEqual(request.httpMethod,"GET"); return (200,detail) }
+        let api = api()
+        try await capture("classera-sms-history-dark",content:ClasseraSMSDetailView(api:api,phone:"201000000001"))
         XCTAssertTrue(MockURLProtocol.requests.allSatisfy { $0.httpMethod == "GET" })
     }
     private func capture<V: View>(_ name: String,content: V) async throws {
