@@ -231,15 +231,15 @@ public class MainActivity extends Activity {
         forwardSwitch.setMinHeight(dp(52));
         setup.addView(forwardSwitch);
         destination = row(setup, "Send to");
-        caption(setup, "Uses the Samsung SIM and may incur SMS charges. New messages only.");
+        caption(setup, "Delivery is selected below: SMS uses SIM credit; WhatsApp uses internet. New messages only.");
         forwardSwitch.setOnCheckedChangeListener((view, enabled) -> {
             if (updating) return;
             if (enabled) {
                 updating = true;
                 forwardSwitch.setChecked(false);
                 updating = false;
-                new AlertDialog.Builder(this).setTitle("Enable SMS forwarding?")
-                    .setMessage("Forward new incoming messages to " + AlertService.DEST + ". Each message may use paid SIM credit. Long messages can use several SMS parts.")
+                new AlertDialog.Builder(this).setTitle("Enable forwarding?")
+                    .setMessage("Forward new incoming SMS to " + AlertService.DEST + ("whatsapp".equals(prefs().getString("forwardDelivery","sms")) ? " using WhatsApp and your paired Ubuntu server. Codes are included; no SMS fallback." : ". Each message may use paid SIM credit. Long messages can use several SMS parts."))
                     .setNegativeButton("Cancel", (d, w) -> refresh())
                     .setPositiveButton("Enable", (d, w) -> enableForwarding()).show();
             } else {
@@ -255,7 +255,7 @@ public class MainActivity extends Activity {
         forwardTime = text("", 13, muted);
         latest.addView(forwardTime);
         counts = row(latest, "Attempts / repeats skipped");
-        caption(latest, "Sent means Android accepted the send. Only a delivery report confirms arrival. Carrier filtering can still block a message.");
+        caption(latest, "SMS sent means Android accepted it; WhatsApp sent means the gateway accepted it. Neither proves you received it. Delivery choices never switch automatically.");
         buildForwardExtras(page);
         section(page, "Recent forwards");
         history = column();
@@ -271,6 +271,9 @@ public class MainActivity extends Activity {
         controls.addView(forwardControls);
         button(controls, "Preview SMS size & cost", () -> ForwardSettings.preview(this), false);
         button(controls, "Choose sending SIM", () -> ForwardSettings.sim(this), false);
+        button(controls, "Forwarding delivery", () -> ForwardSettings.delivery(this), false);
+        button(controls, "Message format", () -> ForwardSettings.format(this), false);
+        caption(controls,"WhatsApp requires monitoring and internet. It preserves the original text and never falls back to SMS. SMS format and spending controls apply only to SMS delivery.");
         button(controls, "Daily limit & roaming", () -> ForwardSettings.limits(this), false);
         button(controls, "Set forwarding session", () -> ForwardSettings.session(this), false);
         caption(controls, "The daily limit counts forwarded SMS parts, including sends with an uncertain outcome.");
@@ -465,8 +468,9 @@ public class MainActivity extends Activity {
         refresh();
     }
     private void enableForwarding() {
-        if (!allowed(Manifest.permission.SEND_SMS) || !allowed(Manifest.permission.RECEIVE_SMS)) {
-            requestPermissions(new String[]{Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS}, 5);
+        boolean whatsapp="whatsapp".equals(prefs().getString("forwardDelivery","sms"));
+        if ((!whatsapp && !allowed(Manifest.permission.SEND_SMS)) || !allowed(Manifest.permission.RECEIVE_SMS)) {
+            requestPermissions(whatsapp ? new String[]{Manifest.permission.RECEIVE_SMS} : new String[]{Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS}, 5);
             return;
         }
         synchronized (AlertService.LOCK) { prefs().edit().putBoolean("forwardEnabled", true).putLong("forwardPauseUntil", 0).putLong("forwardSessionUntil",0).commit(); }
@@ -529,17 +533,19 @@ public class MainActivity extends Activity {
         boolean forwarding = prefs().getBoolean("forwardEnabled", false);
         long pauseUntil = prefs().getLong("forwardPauseUntil", 0);
         boolean paused = pauseUntil > System.currentTimeMillis();
-        forwardingSummary.setText(ForwardControls.reason(this, 1) == null ? "On" : ForwardControls.reason(this, 1));
+        boolean waForward="whatsapp".equals(prefs().getString("forwardDelivery","sms"));
+        String forwardReason=waForward?ForwardControls.whatsappReason(this):ForwardControls.reason(this,1);
+        forwardingSummary.setText(forwardReason==null?(waForward?"WhatsApp":"SMS"):forwardReason);
         updating = true;
         forwardSwitch.setChecked(forwarding);
         updating = false;
-        destination.setText(AlertService.DEST);
+        destination.setText((waForward?"WhatsApp · ":"")+AlertService.DEST);
         pauseButton.setEnabled(forwarding);
         pauseButton.setText(paused ? "Resume forwarding" : "Pause for 30 minutes");
         long at = prefs().getLong("lastForwardAt", 0);
         String result = prefs().getString("lastForwardResult", "");
-        forwardResult.setText(!forwarding ? "Forwarding is off" : paused ? pauseUntil == Long.MAX_VALUE ? "Paused until resumed" : "Paused until " + time(pauseUntil) : !allowed(Manifest.permission.SEND_SMS) || !allowed(Manifest.permission.RECEIVE_SMS) ? "SMS permission needed" : at == 0 ? "Waiting for a new SMS" : result.isEmpty() ? prefs().getString("forwardStatus", "Result unavailable") : ForwardHistory.label(result));
-        forwardTime.setText(at == 0 ? "" : time(at) + " · " + prefs().getInt("lastForwardParts", 0) + " SMS part(s)");
+        forwardResult.setText(!forwarding ? "Forwarding is off" : paused ? pauseUntil == Long.MAX_VALUE ? "Paused until resumed" : "Paused until " + time(pauseUntil) : (!waForward && !allowed(Manifest.permission.SEND_SMS)) || !allowed(Manifest.permission.RECEIVE_SMS) ? "SMS permission needed" : at == 0 ? "Waiting for a new SMS" : result.isEmpty() ? prefs().getString("forwardStatus", "Result unavailable") : ForwardHistory.label(result));
+        forwardTime.setText(at == 0 ? "" : time(at) + " · " + ("whatsapp".equals(prefs().getString("lastForwardTransport","sms"))?"WhatsApp":prefs().getInt("lastForwardParts", 0) + " SMS part(s)"));
         counts.setText(prefs().getInt("forwardAttempts", 0) + " / " + prefs().getInt("forwardSuppressed", 0));
         forwardControls.setText(ForwardControls.summary(this));
         renderHistory();
@@ -570,7 +576,7 @@ public class MainActivity extends Activity {
                 LinearLayout view = card(history);
                 String state = entry.optString("status");
                 view.addView(text(ForwardHistory.label(state), 15, state.equals("delivered") ? GREEN : state.equals("failed") ? AMBER : foreground));
-                caption(view, time(entry.optLong("at")) + " · " + entry.optInt("parts") + " SMS part(s)");
+                caption(view, time(entry.optLong("at")) + " · " + ("whatsapp".equals(entry.optString("transport"))?"WhatsApp":entry.optInt("parts") + " SMS part(s)"));
                 if (state.equals("submitted")) caption(view, "The carrier has not confirmed arrival.");
                 if (state.equals("failed")) caption(view, smsError(entry.optInt("error")));
             }

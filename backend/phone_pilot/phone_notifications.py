@@ -131,6 +131,7 @@ def prepare(c, now):
                     if fallback and r['fallback'] and r['phase'] != 'recovery': target, status = 'web', 'fallback_pending'
                     else: target, status = None, 'unavailable' if unavailable else 'failed' if r['sms']=='failed' else 'unconfirmed'
             elif target == 'web' and r['push'] in ('rejected','expired'): status = r['push']
+            elif target == 'web' and r['push']=='unknown': status='unconfirmed'
         if not actual and target and status in ('waiting_for_error','unavailable','pending'):
             status = 'sending' if target=='sms' and r['dispatched'] is not None else 'pending'
         c.execute('UPDATE phone_notification_history SET target=?,status=? WHERE event_id=?', (target,status,r['event_id']))

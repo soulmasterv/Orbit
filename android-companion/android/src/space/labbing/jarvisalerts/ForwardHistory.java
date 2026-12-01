@@ -7,6 +7,9 @@ import org.json.JSONObject;
 /** Stores delivery metadata only. Message text and sender addresses stay out of history. */
 final class ForwardHistory {
     static void record(Context context, String id, String status, int parts, int error) {
+        record(context,id,status,parts,error,"sms");
+    }
+    static void record(Context context,String id,String status,int parts,int error,String transport) {
         synchronized (AlertService.LOCK) {
             JSONArray old;
             try {
@@ -25,6 +28,7 @@ final class ForwardHistory {
                     entry = new JSONObject();
                     entry.put("id", id);
                     entry.put("at", System.currentTimeMillis());
+                    entry.put("transport",transport);
                 }
                 String previous = entry.optString("status");
                 boolean downgrade = "delivered".equals(previous)
@@ -50,6 +54,11 @@ final class ForwardHistory {
 
     static String label(String status) {
         switch (status) {
+            case "whatsapp_queued": return "WhatsApp queued";
+            case "whatsapp_accepted": return "WhatsApp sent · receipt unconfirmed";
+            case "whatsapp_unknown": return "WhatsApp result unknown · not resent";
+            case "whatsapp_failed": return "WhatsApp forwarding failed";
+            case "whatsapp_expired": return "WhatsApp queue expired";
             case "delivered": return "Delivery confirmed";
             case "submitted": return "Sent · delivery unconfirmed";
             case "failed": return "Sending failed";

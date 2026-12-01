@@ -59,7 +59,13 @@ final class ForwardControls {
         return AlertService.prefs(context).edit().putString("forwardBudgetDay", day(System.currentTimeMillis()))
             .putInt("forwardBudgetParts", used(context) + parts).commit();
     }
+    static String whatsappReason(Context context) {
+        SharedPreferences prefs=AlertService.prefs(context);
+        return ForwardPolicy.blockReason(prefs.getBoolean("forwardEnabled",false),System.currentTimeMillis(),
+            prefs.getLong("forwardPauseUntil",0),prefs.getLong("forwardSessionUntil",0),false,false,false,true,0,0,0);
+    }
     static String summary(Context context) {
+        if("whatsapp".equals(AlertService.prefs(context).getString("forwardDelivery","sms"))) {String reason=whatsappReason(context);return (reason==null?"WhatsApp forwarding selected":reason)+" · no SMS fallback";}
         String blocked = reason(context, 1);
         int limit = AlertService.prefs(context).getInt("forwardDailyLimit", 0);
         return (blocked == null ? "Ready" : blocked) + " · " + used(context)

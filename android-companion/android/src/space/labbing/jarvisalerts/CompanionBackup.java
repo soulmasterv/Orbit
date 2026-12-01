@@ -14,6 +14,8 @@ final class CompanionBackup {
             .put("channel", prefs.getString("notificationMode", "web"))
             .put("phone_delivery",prefs.getString("phoneAlertDelivery","web"))
             .put("phone_fallback",prefs.getBoolean("phoneAlertFallback",true))
+            .put("forward_format",prefs.getString("forwardMessageFormat","sender"))
+            .put("forward_delivery",prefs.getString("forwardDelivery","sms"))
             .put("daily_parts", prefs.getInt("forwardDailyLimit", 0))
             .put("part_price_mils", prefs.getLong("forwardPartPriceMils", 0))
             .put("block_roaming", prefs.getBoolean("forwardBlockRoaming", false)).toString(2);
@@ -37,6 +39,8 @@ final class CompanionBackup {
         if (!"orbit-phone-settings".equals(value.getString("format")) || value.getInt("version") != 1) throw new IOException();
         String channel = value.getString("channel");
         if (!channel.equals("web") && !channel.equals("whatsapp") && !channel.equals("sms")) throw new IOException();
+        if(!ForwardFormat.valid(value.optString("forward_format","sender")))throw new IOException();
+        String route=value.optString("forward_delivery","sms");if(!route.equals("sms")&&!route.equals("whatsapp"))throw new IOException();
         String phone=value.optString("phone_delivery","web");
         if(!phone.equals("web")&&!phone.equals("sms"))throw new IOException();
         if(value.has("phone_fallback")&&!(value.get("phone_fallback") instanceof Boolean))throw new IOException();
@@ -55,6 +59,8 @@ final class CompanionBackup {
             .putBoolean("forwardBlockRoaming", value.getBoolean("block_roaming"))
             .putString("phoneAlertDelivery",value.optString("phone_delivery","web"))
             .putBoolean("phoneAlertFallback",value.optBoolean("phone_fallback",true))
+            .putString("forwardMessageFormat",value.optString("forward_format","sender"))
+            .putString("forwardDelivery",value.optString("forward_delivery","sms"))
             .putBoolean("phoneAlertSynced",false).putBoolean("channelSynced", false).commit()) throw new IOException();
         ActivityTimeline.record(context, "Settings restored from backup");
         }
