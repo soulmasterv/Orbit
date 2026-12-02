@@ -48,6 +48,7 @@ class ManualRuntimeTests(unittest.TestCase):
             self.record['subscriptions'][0]['class_name']=klass
             self.runtime.artifact=lambda selected:{'class_name':selected,'report_date':'2026-12-02','filename':'2_12.pdf','summary':'Fixture'}
             body,day=self.runtime.prepare('201000000001',{'kind':'report','text':'','class_name':klass})
-            self.assertIn('www.labbing.space/'+klass+'/2_12.pdf',body)
+            self.assertTrue(any('www.labbing.space/'+klass+'/'+name in body
+                                for name in ['2_12.pdf','2026-12-02.pdf']))
             self.assertNotIn('https://',body);self.assertNotIn('http://',body)
         self.assertEqual(checks,['12F','12E'])

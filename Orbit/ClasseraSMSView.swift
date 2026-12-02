@@ -90,6 +90,7 @@ struct ClasseraManualSMSView: View {
     @State private var status: String?
     @State private var locked = false
     @State private var pending: ManualSMSPayload?
+    @State private var loadedContext: UUID?
     @Environment(\.scenePhase) private var phase
     private var active: Bool { api.accessAllowed && phase == .active }
     private var selected: ManualSMSOptions.ClassOption? { options?.classes.first { $0.class_name == klass } }
@@ -122,7 +123,13 @@ struct ClasseraManualSMSView: View {
                 }
             }
         }.navigationTitle("Send SMS").navigationBarTitleDisplayMode(.inline)
-            .task(id: "\(api.latestReportsContext)|\(active)") { if active { await load() } else { options = nil; pending = nil; text = "" } }
+            .task(id: "\(api.latestReportsContext)|\(active)") {
+                if loadedContext != api.latestReportsContext || (!api.accessAllowed && !api.retainsReadSnapshots) {
+                    options = nil; pending = nil; text = ""; status = nil; error = nil; locked = false
+                    loadedContext = api.latestReportsContext
+                }
+                if active { await load() } else { pending = nil }
+            }
             .confirmationDialog("Send SMS to \(phone)?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { payload in
                 Button("Send SMS") { Task { await send(payload) } }
                 Button("Cancel", role: .cancel) { pending = nil }

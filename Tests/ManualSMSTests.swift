@@ -7,9 +7,9 @@ import SwiftUI
     private var defaults: UserDefaults!
     override func setUp() async throws { suite = "ManualSMS.\(UUID())"; defaults = UserDefaults(suiteName: suite); MockURLProtocol.requests = []; MockURLProtocol.onStart = nil }
     override func tearDown() async throws { defaults.removePersistentDomain(forName: suite); MockURLProtocol.handler = nil; MockURLProtocol.onStart = nil }
-    private func api() -> ServerAPI {
+    private func api(authorize: @escaping (String) async throws -> Void = { _ in }) -> ServerAPI {
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [MockURLProtocol.self]
-        return ServerAPI(session: URLSession(configuration: config), defaults: defaults, tokenProvider: { "fixture-owner" }, authorize: { _ in }, phonePilotIsForeground: { true })
+        return ServerAPI(session: URLSession(configuration: config), defaults: defaults, tokenProvider: { "fixture-owner" }, authorize: authorize, phonePilotIsForeground: { true })
     }
     private var options: Data { Data(#"{"version":1,"phone":"201000000001","production_approved":false,"classes":[{"class_name":"12F","revision":"fixture-revision","can_send":false}],"history":[]}"#.utf8) }
     func testOptionsUseExistingBearerAndKeepProductionDisabled() async throws {
@@ -50,6 +50,14 @@ import SwiftUI
         let data = try JSONEncoder().encode(payload)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any])
         XCTAssertEqual(body["text"] as? String,""); XCTAssertEqual(body["kind"] as? String,"report")
+    }
+    func testCancelledDeviceAuthorizationNeverSubmitsSMS() async throws {
+        let api = api(authorize: { _ in throw CancellationError() })
+        MockURLProtocol.handler = { _ in (200,try JSONEncoder().encode(PreviewFixtures.dashboard)) }
+        await api.loadDashboard(); MockURLProtocol.requests = []
+        let payload = ManualSMSPayload(request_id:UUID().uuidString.lowercased(),class_name:"12F",kind:"text",text:"Fixture",expected_revision:"fixture",confirmed:true)
+        do { _ = try await api.sendManualSMS("201000000001",payload:payload); XCTFail("Expected cancelled authorization") } catch {}
+        XCTAssertTrue(MockURLProtocol.requests.isEmpty)
     }
     func testToolsAndManualSMSIPhoneLayoutsNeverSend() async throws {
         MockURLProtocol.handler = { request in XCTAssertEqual(request.httpMethod,"GET"); return (200,self.options) }

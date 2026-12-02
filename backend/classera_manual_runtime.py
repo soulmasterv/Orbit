@@ -56,8 +56,7 @@ class Runtime:
             # The existing report validator rechecks class/date, current PDF hash,
             # consent, cutoff, preference and exam restrictions at dispatch.
             self.check_report(phone,artifact)
-            body = sms_body(artifact,sub.get('ai_enabled') in (True,1),self.cfg['max_segments'],
-                lambda text:(self.transport.segments(text)[0],self.transport.segments(text)[2]))
+            body = sms_body(artifact,sub.get('ai_enabled') in (True,1),self.cfg['max_segments'],self.transport.segments)
         else: body = payload['text'].strip()
         if self.transport.segments(body)[2] > self.cfg['max_segments']:
             raise ManualProblem('message_too_long')
