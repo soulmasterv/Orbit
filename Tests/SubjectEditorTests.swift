@@ -270,9 +270,8 @@ final class SubjectEditorTests: XCTestCase {
             let window = UIWindow(windowScene: scene); window.frame = scene.coordinateSpace.bounds
             window.rootViewController = UIHostingController(rootView: NavigationStack { SubjectEditorView(api: api, phone: phone, store: store) }.environment(\.scenePhase, .active).preferredColorScheme(mode).tint(Brand.accent))
             window.makeKeyAndVisible(); window.endEditing(true)
-            let ready = expectation(description: "Subject editor layout")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { ready.fulfill() }
-            await fulfillment(of: [ready], timeout: 5)
+            defer { window.isHidden = true; window.rootViewController = nil }
+            try await Task.sleep(for: .milliseconds(800))
             window.layoutIfNeeded()
             let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
             let attachment = XCTAttachment(image: image); attachment.name = "subject-editor-\(mode == .dark ? "dark" : "light")"; attachment.lifetime = .keepAlways; add(attachment)
