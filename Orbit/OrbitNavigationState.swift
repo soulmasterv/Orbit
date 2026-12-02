@@ -14,7 +14,7 @@ final class OrbitNavigationState: ObservableObject {
     @Published var settingsPath = NavigationPath()
     private var anchors: [String: String] = [:]
     init(selectedTab: Int = 0, home: [DetailRoute] = []) {
-        self.selectedTab = selectedTab; homePath = NavigationPath(home)
+        self.selectedTab = selectedTab == 1 ? 2 : selectedTab; homePath = NavigationPath(home)
     }
     func openStudents() { selectedTab = 3 }
     func openClasseraSubscribers() {

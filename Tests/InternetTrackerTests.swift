@@ -4,6 +4,16 @@ import UIKit
 @testable import Orbit
 
 @MainActor final class InternetTrackerTests: XCTestCase {
+    func testHistoryReasonAndDialNumberRemainOptionalForOldServers() throws {
+        let legacy = #"{"id":"fixture","eventId":"ABC123","at":1790000000000,"number":"0223456789","provider":"we","status":"completed","remaining":null,"recordingAvailable":false,"recordingExpired":true,"channel":"whatsapp"}"#
+        let old = try JSONDecoder().decode(InternetTrackerSnapshot.Event.self, from: Data(legacy.utf8))
+        XCTAssertNil(old.reason); XCTAssertNil(old.dialNumber)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(legacy.utf8)) as? [String: Any])
+        object["reason"] = "Weekly scheduled check"; object["source"] = "weekly"; object["dialNumber"] = "111"
+        let current = try JSONDecoder().decode(InternetTrackerSnapshot.Event.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(current.reason, "Weekly scheduled check"); XCTAssertEqual(current.dialNumber, "111")
+        XCTAssertEqual(current.source, "weekly"); XCTAssertFalse(current.hasAllowance)
+    }
     func testDirectoryKeepsDisabledUsersAndBothSavedLines() throws {
         let data = Data(#"{"version":1,"contacts":[{"phone":"201000000002","name":"Saved contact","allowed":false,"lines":[{"number":"0223456789","provider":"vodafone"},{"number":"0334567890","provider":"we"}]},{"phone":"201000000001","name":null,"allowed":true,"lines":[]}]}"#.utf8)
         let value = try JSONDecoder().decode(InternetTrackerDirectory.self, from: data)

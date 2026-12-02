@@ -81,31 +81,6 @@ struct HomeView: View {
                 OrbitVersionLink().id("version")
                 if api.hasNotice { ConnectionNotice(api: api) }
                 if let d = api.dashboard { serverSummary(d.server).id("server"); systemSummary(d).id("system") } else { DashboardPlaceholder(api: api) }
-                SectionHeading(title: "Workspace")
-                VStack(spacing: 10) {
-                    Button { navigation?.openStudents() } label: {
-                        CompactWorkspaceRow(title: "Contacts", subtitle: "AI, Classera and calls")
-                    }.disabled(navigation == nil || !api.accessAllowed).accessibilityIdentifier("workspace.students")
-                    NavigationLink(value: WorkspaceRoute.phoneControls) {
-                        CompactWorkspaceRow(title: "Phone controls", subtitle: "Connection, notifications and call automation", divider: true)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!api.accessAllowed)
-                    .accessibilityIdentifier("home.phoneControls")
-                    .id("phoneControls")
-                    NavigationLink(value: WorkspaceRoute.jarvis) {
-                        CompactWorkspaceRow(title: "JARVIS", subtitle: "Voice chat and reviewed memory")
-                    }
-                    NavigationLink(value: WorkspaceRoute.downloads) {
-                        CompactWorkspaceRow(title: "Downloads", subtitle: "Browse files & daily reports")
-                    }
-                    NavigationLink(value: WorkspaceRoute.services) {
-                        CompactWorkspaceRow(title: "Services", subtitle: "Classera · Gemini · Padel")
-                    }
-                    NavigationLink(value: WorkspaceRoute.aiKeyUsage) {
-                        CompactWorkspaceRow(title: "AI Key Usage", subtitle: "Recorded Classera requests", divider: false)
-                    }
-                }.buttonStyle(.plain).id("workspace")
                 LatestClasseraReportsSection(api: api, store: latestReports).id("reports")
                 if !favorites.isEmpty {
                     SectionHeading(title: "Favorites")
@@ -199,10 +174,3 @@ extension DockerContainer {
     var displayStatus: String { isUnhealthy ? "Unhealthy" : (isRunning ? "Running" : (state?.capitalized ?? "Unknown")) }
 }
 extension PadelComponent { var isWhatsApp: Bool { id.lowercased() == "whatsapp" || name.lowercased().contains("whatsapp") } }
-
-
-
-
-
-
-

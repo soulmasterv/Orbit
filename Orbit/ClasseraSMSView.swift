@@ -59,3 +59,95 @@ struct ClasseraSMSDetailView: View {
         catch { guard epoch == generation, active, !Task.isCancelled else { return }; self.error = "SMS preference could not be refreshed. Try again." }
     }
 }
+
+struct ManualSMSOptions: Decodable {
+    struct ClassOption: Decodable, Identifiable {
+        let class_name: String; let revision: String; let can_send: Bool
+        var id: String { class_name }
+    }
+    struct History: Decodable, Identifiable {
+        let request_id: String; let class_name: String; let kind: String; let status: String; let created_at: Double
+        var id: String { request_id }
+    }
+    let version: Int; let phone: String; let production_approved: Bool
+    let classes: [ClassOption]; let history: [History]
+}
+struct ManualSMSPayload: Encodable {
+    let request_id: String; let class_name: String; let kind: String
+    let text: String; let expected_revision: String; let confirmed: Bool
+}
+struct ManualSMSReceipt: Decodable { let request_id: String; let status: String }
+
+struct ClasseraManualSMSView: View {
+    @ObservedObject var api: ServerAPI
+    let phone: String
+    @State private var options: ManualSMSOptions?
+    @State private var klass = "12F"
+    @State private var kind = "text"
+    @State private var text = ""
+    @State private var busy = false
+    @State private var error: String?
+    @State private var status: String?
+    @State private var locked = false
+    @State private var pending: ManualSMSPayload?
+    @Environment(\.scenePhase) private var phase
+    private var active: Bool { api.accessAllowed && phase == .active }
+    private var selected: ManualSMSOptions.ClassOption? { options?.classes.first { $0.class_name == klass } }
+    var body: some View {
+        Form {
+            Section {
+                Text(phone).textSelection(.enabled)
+                Picker("Class", selection: $klass) { ForEach(options?.classes ?? []) { Text($0.class_name).tag($0.class_name) } }
+                Picker("Send", selection: $kind) { Text("Text message").tag("text"); Text("Daily report").tag("report") }
+                if kind == "text" { TextField("Message", text: $text, axis: .vertical).lineLimit(4...10) }
+                Button("Review SMS") {
+                    guard let selected else { return }
+                    pending = ManualSMSPayload(request_id: UUID().uuidString.lowercased(), class_name: klass, kind: kind,
+                        text: kind == "text" ? text.trimmingCharacters(in: .whitespacesAndNewlines) : "", expected_revision: selected.revision, confirmed: true)
+                }.disabled(!active || !api.canControl || busy || locked || selected?.can_send != true || (kind == "text" && (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.count > 1000)))
+            }
+            if options?.production_approved == false { Text("SMS sending is off").foregroundStyle(.orange) }
+            if busy { ProgressView() }
+            if let status { Text(status) }
+            if let error { Text(error).foregroundStyle(.orange) }
+            Button("Refresh status") { Task { await load() } }.disabled(busy || !active)
+            if let options {
+                Section("Manual SMS history") {
+                    ForEach(options.history) { row in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(row.class_name) · \(row.kind == "report" ? "Daily report" : "Text")")
+                            HStack { Text(row.status.capitalized); Spacer(); Text(Date(timeIntervalSince1970: row.created_at), format: .dateTime.month().day().hour(.defaultDigits(amPM: .abbreviated)).minute()) }
+                        }
+                    }
+                }
+            }
+        }.navigationTitle("Send SMS").navigationBarTitleDisplayMode(.inline)
+            .task(id: "\(api.latestReportsContext)|\(active)") { if active { await load() } else { options = nil; pending = nil; text = "" } }
+            .confirmationDialog("Send SMS to \(phone)?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { payload in
+                Button("Send SMS") { Task { await send(payload) } }
+                Button("Cancel", role: .cancel) { pending = nil }
+            } message: { payload in Text(payload.kind == "text" ? payload.text : "Send the latest \(payload.class_name) daily report.") }
+    }
+    private func load() async {
+        guard active, !busy else { return }; busy = true; defer { busy = false }
+        let context = api.latestReportsContext
+        do { let result = try await api.manualSMSOptions(phone); guard active, context == api.latestReportsContext, !Task.isCancelled else { return }; options = result; if !result.classes.contains(where: { $0.class_name == klass }), let first = result.classes.first { klass = first.class_name }; error = nil }
+        catch { guard active, !ServerAPI.isRefreshCancellation(error) else { return }; self.error = "SMS controls could not load." }
+    }
+    private func send(_ payload: ManualSMSPayload) async {
+        guard active, !busy, !locked else { return }; busy = true; pending = nil; defer { busy = false }
+        do {
+            let result = try await api.sendManualSMS(phone, payload: payload)
+            guard active else { return }
+            locked = true; status = result.status == "queued" ? "Queued" : result.status.capitalized; error = nil
+        } catch {
+            guard active else { return }
+            if error is CancellationError { return }
+            if let failure = error as? HTTPFailure, [400,401,403,404,409,422,503].contains(failure.status) {
+                self.error = failure.status == 503 ? "SMS sending is unavailable." : "SMS was rejected. Refresh before trying again."
+                return
+            }
+            locked = true; self.error = "Sending could not be confirmed. Check history before starting another message."
+        }
+    }
+}

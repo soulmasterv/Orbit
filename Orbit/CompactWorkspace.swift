@@ -9,8 +9,6 @@ struct CompactWorkspaceRow: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                    Text(subtitle).font(.caption).foregroundStyle(Brand.muted)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(Brand.muted)
@@ -27,7 +25,6 @@ struct CompactServicesOverview: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Application health and delivery health").font(.caption).foregroundStyle(Brand.muted)
                 ForEach(ServicePage.allCases) { page in
                     NavigationLink { ServiceDetailView(api: api, page: page) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -41,5 +38,22 @@ struct CompactServicesOverview: View {
             }.padding(16)
         }.background(Brand.background).navigationTitle("Services").navigationBarTitleDisplayMode(.inline)
             .task { await api.ensureServicesFresh() }.refreshable { await api.loadServices() }
+    }
+}
+
+struct OrbitToolsView: View {
+    @ObservedObject var api: ServerAPI
+    let requestCommand: (PendingCommand) -> Void
+    var body: some View {
+        List {
+            NavigationLink("PM2") { ProcessesView(api: api, requestCommand: requestCommand) }
+            NavigationLink("Docker") { ContainersView(api: api, requestCommand: requestCommand) }
+            NavigationLink("Phone controls") { OrbitPhonePilotView(api: api) }
+            NavigationLink("JARVIS") { JarvisView(api: api) }
+            NavigationLink("Downloads") { DownloadsView(api: api) }
+            NavigationLink("Services") { CompactServicesOverview(api: api) }
+            NavigationLink("AI Key Usage") { AIKeyUsageView(api: api) }
+            NavigationLink("Server traffic") { VnStatView(api: api) }
+        }.navigationTitle("Tools")
     }
 }

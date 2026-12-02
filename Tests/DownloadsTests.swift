@@ -84,7 +84,10 @@ final class DownloadsTests: XCTestCase {
             ("Classera 12F — fixture daily report" as NSString).draw(at: CGPoint(x: 24, y: 30), withAttributes: [.font: UIFont.systemFont(ofSize: 18)])
         }
         let requested = expectation(description: "PDF preview requests its file")
-        MockURLProtocol.onStart = { _ in requested.fulfill() }
+        MockURLProtocol.onStart = { request in
+            request.respond(status: 200, data: pdf)
+            requested.fulfill()
+        }
         MockURLProtocol.handler = { request in self.response(request, data: pdf) }
         let item = try JSONDecoder().decode(OrbitDownloadItem.self, from: Data(#"{"id":"ZmlsZQ","name":"Daily report.pdf","kind":"file","size":1000,"modified_at":1793000000}"#.utf8))
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

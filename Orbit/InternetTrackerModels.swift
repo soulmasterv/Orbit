@@ -21,6 +21,7 @@ struct InternetTrackerSnapshot: Decodable {
     struct Event: Decodable, Identifiable {
         let id: String; let eventId: String?; let at: Double?; let number: String
         let provider: String; let status: String; let remaining: [Amount]?
+        let reason: String?; let source: String?; let dialNumber: String?
         let recordingAvailable: Bool; let recordingExpired: Bool; let channel: String
         var pending: Bool { ["queued", "running"].contains(status) }
         var hasAllowance: Bool {

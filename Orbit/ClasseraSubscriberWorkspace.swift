@@ -49,15 +49,11 @@ struct ClasseraSubscriberWorkspace: View {
                     }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
                     ForEach(Array(students.enumerated()), id: \.element.id) { index, student in
                         NavigationLink { ClasseraSubscriberProfile(api: api, phone: student.phone, onSave: { saved[$0.phone] = $0 }) } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(student.name.isEmpty ? student.phone : student.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                                    Text(student.phone).font(.subheadline).monospacedDigit().foregroundStyle(StudentPalette.secondary)
-                                    Text(student.subscriptions.isEmpty ? "No class assigned" : subscriptions(student, channel: selected).map(\.directoryLabel).joined(separator: "   ")).font(.caption).foregroundStyle(StudentPalette.secondary)
-                                    if student.activity_status != "allowed" { Text(student.activityLabel).font(.caption).foregroundStyle(.orange) }
-                                }.frame(maxWidth: .infinity, alignment: .leading)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(StudentPalette.secondary)
-                            }.padding(.vertical, 19).padding(.horizontal, 20).contentShape(Rectangle())
+                            StudentCompactRow(name: student.name.isEmpty ? student.phone : student.name,
+                                phone: student.phone,
+                                chips: subscriptions(student, channel: selected).map(\.directoryLabel),
+                                status: StudentActivityStatus(rawValue: student.activity_status) ?? .unknown,
+                                alternate: index % 2 == 1)
                         }.buttonStyle(.plain)
                         Divider().padding(.horizontal, 20)
                     }
@@ -154,8 +150,11 @@ struct ClasseraChannelControls: View {
                         NavigationLink { ClasseraChannelHistoryView(api: api, phone: phone) } label: { navigationRow("Delivery history") }.buttonStyle(.plain)
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        caption("Classes")
-                        NavigationLink { ClasseraStudentEditor(api: api, phone: phone) } label: { navigationRow("Manage class assignment") }.buttonStyle(.plain)
+                        caption("Controls")
+                        if value.subscriptions.contains(where: { $0.channels?.selected == .sms }) {
+                            NavigationLink { ClasseraManualSMSView(api: api, phone: phone) } label: { navigationRow("Send SMS") }.buttonStyle(.plain)
+                        }
+                        NavigationLink { ClasseraStudentEditor(api: api, phone: phone) } label: { navigationRow("Manage subscriber") }.buttonStyle(.plain)
                     }
                 }
                 if busy { ProgressView(value == nil ? "Loading subscriber…" : "Moving subscriber…") }

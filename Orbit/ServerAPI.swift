@@ -703,6 +703,26 @@ final class ServerAPI: ObservableObject {
               value.students.allSatisfy({ $0.subscriptions.allSatisfy { $0.channels?.valid == true } }) else { throw ClasseraDirectoryFailure.uncertain }
         return value
     }
+    func manualSMSOptions(_ phone: String) async throws -> ManualSMSOptions {
+        guard ClasseraPhone.valid(phone) else { throw CancellationError() }
+        let data = try await classeraChannelData("/api/classera/sms/subscribers/" + phone + "/manual")
+        let result = try JSONDecoder().decode(ManualSMSOptions.self, from: data)
+        guard result.version == 1, result.phone == phone else { throw ClasseraDirectoryFailure.uncertain }
+        return result
+    }
+    func sendManualSMS(_ phone: String, payload: ManualSMSPayload) async throws -> ManualSMSReceipt {
+        guard ClasseraPhone.valid(phone), canControl, !actionBusy, !Task.isCancelled else { throw CancellationError() }
+        actionBusy = true; defer { actionBusy = false }
+        let context = latestReportsContext, epoch = studentsAccessGeneration
+        try await authorizeConfirmed("Send this SMS to the selected recipient.")
+        try await DeviceAuthorization.waitForCallForeground(isForeground: phonePilotIsForeground, mayContinue: {
+            self.accessAllowed && context == self.latestReportsContext && epoch == self.studentsAccessGeneration && !Task.isCancelled
+        })
+        let data = try await classeraChannelData("/api/classera/sms/subscribers/" + phone + "/manual", method: "POST", body: JSONEncoder().encode(payload))
+        let result = try JSONDecoder().decode(ManualSMSReceipt.self, from: data)
+        guard result.request_id == payload.request_id else { throw ClasseraDirectoryFailure.uncertain }
+        return result
+    }
     func classeraChannelStudent(_ phone: String) async throws -> ClasseraSMSStudent {
         guard ClasseraPhone.valid(phone) else { throw CancellationError() }
         let data: Data

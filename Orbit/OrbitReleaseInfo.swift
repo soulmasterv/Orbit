@@ -19,6 +19,13 @@ struct OrbitChangelogEntry: Identifiable {
     let title: String
     let changes: [String]
     static let entries: [Self] = [
+        .init(id: "2026-12-tools-and-sms", title: "Simpler contacts and tools", changes: [
+            "Compact contact rows return, with fewer explanatory captions.",
+            "PM2, Docker, phone controls and server traffic are grouped under Tools.",
+            "SMS controls support reviewed text messages and daily reports. Production SMS stays off until separately approved.",
+            "Internet check history includes the reason and dialed number.",
+            "WhatsApp window status is shown once per contact. Custom notices are labeled AI reply messages."
+        ]),
         .init(id: "2026-12-classera-channels", title: "WhatsApp and SMS subscribers", changes: [
             "Separate WhatsApp and SMS sections reuse the same contact names, numbers and class assignments.",
             "Move one class’s report delivery between channels with a confirmed, atomic change. Both channels cannot be selected together.",

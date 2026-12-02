@@ -4,6 +4,10 @@ import SwiftUI
 
 @MainActor
 final class WorkspaceNavigationTests: XCTestCase {
+    func testOldPM2TabSelectionMigratesToTools() {
+        XCTAssertEqual(OrbitNavigationState(selectedTab: 1).selectedTab, 2)
+        XCTAssertEqual(OrbitNavigationState(selectedTab: 3).selectedTab, 3)
+    }
     func testStudentsShortcutSelectsExistingTabWithoutPushingAnotherWorkspace() {
         let navigation = OrbitNavigationState()
         navigation.homePath.append(WorkspaceRoute.downloads)

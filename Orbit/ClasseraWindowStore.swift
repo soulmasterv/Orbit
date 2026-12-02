@@ -56,11 +56,6 @@ struct ClasseraWindowPanel: View {
     @ObservedObject var store: ClasseraWindowStore
     let classes: [String]
     let retry: () -> Void
-    private var visibleClasses: [String] {
-        let values = Array(Set(classes.filter { ["12F", "12E"].contains($0) } +
-            (store.response?.whatsappWindows.map(\.className) ?? []))).sorted()
-        return values.isEmpty ? ["12F", "12E"] : values
-    }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
@@ -69,11 +64,11 @@ struct ClasseraWindowPanel: View {
                 if store.loading { ProgressView().accessibilityLabel("Checking window") }
             }
             TimelineView(.periodic(from: .now, by: 15)) { _ in
-                ForEach(visibleClasses, id: \.self) { klass in
-                    let window = store.response?.whatsappWindows.first { $0.className == klass }
+                ForEach(["contact"], id: \.self) { _ in
+                    let window = store.response?.whatsappWindows.filter { $0.windowOpen != nil }.max { ($0.lastInboundAt ?? 0) < ($1.lastInboundAt ?? 0) }
                     let seconds = store.error == nil ? window?.remainingSeconds(since: store.receivedInstant) : nil
                     HStack(alignment: .top) {
-                        Text(ClasseraClass.title(klass)).foregroundStyle(StudentPalette.secondary)
+
                         Spacer()
                         HStack(spacing: 6) {
                             Circle().fill(seconds == nil ? Color.orange : seconds! > 0 ? .green : .gray).frame(width: 6, height: 6)
@@ -92,8 +87,6 @@ struct ClasseraWindowPanel: View {
             }
             Button(store.error == nil ? "Refresh window" : "Retry window check", action: retry)
                 .font(.caption).disabled(store.loading)
-            Text("Only verified inbound-message window evidence is used. Subscription and delivery status do not determine this window.")
-                .font(.caption2).foregroundStyle(StudentPalette.secondary)
         }.accessibilityIdentifier("classera.student.whatsappWindow")
     }
 }

@@ -11,11 +11,6 @@ struct OrbitWiFiView: View {
     private var active: Bool { api.accessAllowed && phase != .background }
     var body: some View {
         Form {
-            Section {
-                NavigationLink { VnStatView(api: api) } label: {
-                    Label("Server traffic · vnStat", systemImage: "chart.bar.xaxis")
-                }
-            }
             Section("Existing users") {
                 if busy && directory == nil { ProgressView("Loading users…") }
                 if let directory {

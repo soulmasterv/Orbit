@@ -338,7 +338,7 @@ struct ClasseraStudentEditor: View {
                 StudentStatusPill(status: student?.activityStatus ?? .unknown)
             }
             Divider()
-            LabeledContent("Source", value: "Classera")
+
             Divider()
             windowStatus
         }
@@ -635,7 +635,3 @@ enum ClasseraPhone {
         (8...15).contains(value.count) && value.first != "0" && value.utf8.allSatisfy { (48...57).contains($0) }
     }
 }
-
-
-
-

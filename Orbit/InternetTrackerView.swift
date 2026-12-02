@@ -27,6 +27,7 @@ struct InternetTrackerView: View {
     @State private var files: [String: URL] = [:]
     @State private var shared: InternetRecordingShare?
     @State private var audioError: String?
+    @State private var historyDetail: InternetTrackerSnapshot.Event?
     private var active: Bool { api.accessAllowed && phase != .background }
     private var editable: Bool { active && phase == .active && api.canControl && !store.busy && !store.uncertain }
 
@@ -60,8 +61,23 @@ struct InternetTrackerView: View {
         .navigationTitle("Internet Tracker").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $action) { InternetTrackerActionView(api: api, store: store, phone: phone, initial: $0) }
         .sheet(item: $shared) { InternetRecordingShareView(file: $0.url) }
+        .sheet(item: $historyDetail) { event in
+            NavigationStack {
+                Form {
+                    LabeledContent("Time", value: InternetTrackerFormat.time(event.at))
+                    LabeledContent("Landline", value: event.number)
+                    LabeledContent("Provider", value: InternetTrackerFormat.provider(event.provider))
+                    if let reason = event.reason { LabeledContent("Reason", value: reason) }
+                    if let dial = event.dialNumber { LabeledContent("Dialed", value: dial) }
+                    LabeledContent("Status", value: InternetTrackerFormat.status(event.status))
+                    if !event.pending { Text(event.allowance) }
+                    if let id = event.eventId { LabeledContent("Event ID", value: id) }
+                }.navigationTitle("Check details").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { historyDetail = nil } } }
+            }
+        }
         .task(id: "\(api.latestReportsContext)|\(active)|\(phone)") {
-            store.clear(); cleanup(); action = nil
+            store.clear(); cleanup(); action = nil; historyDetail = nil
             guard active else { return }
             await load()
             while !Task.isCancelled && active {
@@ -103,6 +119,13 @@ struct InternetTrackerView: View {
     }
     private func historyRow(_ event: InternetTrackerSnapshot.Event) -> some View {
         VStack(alignment: .leading, spacing: 7) {
+            Button("Details") { historyDetail = event }.buttonStyle(.borderless)
+            if let reason = event.reason, !reason.isEmpty {
+                Text(reason).font(.subheadline)
+            }
+            if let dialNumber = event.dialNumber, !dialNumber.isEmpty {
+                Text("Dialed \(dialNumber)").font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Text(InternetTrackerFormat.time(event.at)).font(.subheadline)
                 Spacer()

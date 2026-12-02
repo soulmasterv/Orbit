@@ -37,7 +37,7 @@ struct ContentView: View {
     private static var initialTab: Int {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("--preview-pm2") { return 1 }
+        if arguments.contains("--preview-pm2") { return 2 }
         if arguments.contains("--preview-services") { return 3 }
         if arguments.contains("--preview-docker") { return 2 }
         if arguments.contains("--preview-settings") { return 4 }
@@ -77,12 +77,8 @@ struct ContentView: View {
             }
                 .tabItem { Label("Home", systemImage: "square.grid.2x2") }
                 .tag(0)
-            NavigationStack(path: $navigation.processesPath) { ProcessesView(api: api, requestCommand: { pending = $0 }) }
-                .tabItem { Label("PM2", systemImage: "terminal") }
-                .tag(1)
-            NavigationStack(path: $navigation.containersPath) { ContainersView(api: api, requestCommand: { pending = $0 }) }
-                .tabItem { Label("Docker", systemImage: "shippingbox") }
-                .tag(2)
+            NavigationStack(path: $navigation.containersPath) { OrbitToolsView(api: api, requestCommand: { pending = $0 }) }
+                .tabItem { Label("Tools", systemImage: "square.grid.2x2") }.tag(2)
             NavigationStack(path: $navigation.studentsPath) {
                 StudentDatabasesView(api: api, directory: $navigation.studentDirectory, onWorkspace: { navigation.selectedTab = 0 })
                     .toolbar(.visible, for: .tabBar)
@@ -136,8 +132,3 @@ struct ContentView: View {
         }
     }
 }
-
-
-
-
-

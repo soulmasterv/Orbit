@@ -241,7 +241,7 @@ struct ClasseraActionsView: View {
 
     var body: some View {
         List {
-            NavigationLink("Custom notice") {
+            NavigationLink("AI reply message") {
                 ClasseraReportSettingsView(api: api, section: .notice)
             }
             NavigationLink("Class AI settings") {
@@ -395,7 +395,7 @@ struct ClasseraReportSettingsView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Next report notice").font(.headline)
                             Text("For the next class-wide daily report only. Manual one-person sends do not consume it.").font(.caption).foregroundStyle(.secondary)
-                            Text("Sent as a plain-text message after the student requests AI analysis for that report, within a verified 24-hour window. No template is sent.").font(.caption).foregroundStyle(.secondary)
+
                             TextEditor(text: Binding(get: { store.draft }, set: store.setDraft))
                                 .frame(minHeight: 175).scrollContentBackground(.hidden)
                                 .padding(8)
@@ -413,7 +413,7 @@ struct ClasseraReportSettingsView: View {
                                     LabeledContent(Self.outcomeLabel(key), value: String(latest.outcomes?[key] ?? 0)).font(.caption).foregroundStyle(.secondary)
                                 }
                             }
-                            Button(store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Review clearing notice" : "Review next-report notice") {
+                            Button(store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Review clearing notice" : "Review AI reply message") {
                                 noticeConfirmation = NoticeReview(text: store.draft, revision: value.revision)
                             }.disabled(!store.canMutate || !value.capabilities.next_notice || store.draft.count > 1000 || store.draft == (value.queued_notice?.text ?? ""))
                         }
@@ -445,7 +445,7 @@ struct ClasseraReportSettingsView: View {
                     .disabled(store.busy || store.loading || !api.accessAllowed)
             }.padding(16)
         }.modifier(StudentAppearance())
-        .navigationTitle(section == .notice ? "Custom notice" : section == .ai ? "Class AI settings" : "Report settings").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(section == .notice ? "AI reply message" : section == .ai ? "Class AI settings" : "Report settings").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(store.busy)
         .task(id: "\(classID)|\(phase == .active)|\(api.accessAllowed)|\(api.baseURL)|\(api.latestReportsContext)") {
             guard api.accessAllowed && phase != .background else { store.clear(preserveReadSnapshot: api.accessAllowed || api.retainsReadSnapshots); return }
@@ -460,7 +460,7 @@ struct ClasseraReportSettingsView: View {
             Button("Apply to \(preview.affected_count) subscriptions") { Task { await store.applyAI(api: api, confirmed: preview) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("This changes only eligible subscriptions in the selected class. No WhatsApp message is sent now.") }
-        .confirmationDialog("Save next-report notice?", isPresented: Binding(get: { noticeConfirmation != nil }, set: { if !$0 { noticeConfirmation = nil } }), titleVisibility: .visible, presenting: noticeConfirmation) { review in
+        .confirmationDialog("Save AI reply message?", isPresented: Binding(get: { noticeConfirmation != nil }, set: { if !$0 { noticeConfirmation = nil } }), titleVisibility: .visible, presenting: noticeConfirmation) { review in
             Button(review.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Clear queued notice" : "Queue for next report") { Task { await store.saveNotice(api: api, confirmedText: review.text, revision: review.revision) } }
             Button("Cancel", role: .cancel) {}
         } message: { review in Text(review.text.isEmpty ? "Only an unclaimed queued notice is cleared. An already-started report is unchanged." : review.text + "\n\nNext class-wide report only. The notice waits for the matching AI request and an open 24-hour window. Closed or unknown windows are skipped.") }
