@@ -53,6 +53,9 @@ final class ClasseraStudentHistoryLayoutTests: XCTestCase {
             student("201000000003", "Student C", "opted_out", "allowed")]])
         MockURLProtocol.handler = { _ in (200, data) }
         let api = api()
+        await api.classeraDirectoryStore.refresh(api: api)
+        XCTAssertEqual(api.classeraDirectoryStore.students.count, 4)
+        XCTAssertNil(api.classeraDirectoryStore.error)
         try await capture("classera-directory-optout-filter-dark", content: ClasseraStudentsView(api: api))
         XCTAssertTrue(MockURLProtocol.requests.contains { $0.url?.path == "/api/classera-students" })
     }

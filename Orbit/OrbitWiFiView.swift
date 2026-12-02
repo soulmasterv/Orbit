@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OrbitWiFiView: View {
     @ObservedObject var api: ServerAPI
+    var onSnapshotLoaded: (() -> Void)? = nil
     @State private var phone = ""
     @State private var directory: InternetTrackerDirectory?
     @State private var busy = false
@@ -52,7 +53,7 @@ struct OrbitWiFiView: View {
         do {
             let value = try await api.internetContacts()
             guard epoch == generation, active, context == api.latestReportsContext, !Task.isCancelled else { return }
-            directory = value; error = nil
+            directory = value; error = nil; onSnapshotLoaded?()
         } catch {
             guard epoch == generation, active, context == api.latestReportsContext, !Task.isCancelled else { return }
             self.error = "Internet users could not be loaded. Try again."

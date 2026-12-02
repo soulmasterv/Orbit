@@ -37,10 +37,11 @@ import UIKit
         }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene); window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: NavigationStack { OrbitWiFiView(api: api) }
+        let loaded = expectation(description: "WiFi directory snapshot loaded")
+        window.rootViewController = UIHostingController(rootView: NavigationStack { OrbitWiFiView(api: api, onSnapshotLoaded: { loaded.fulfill() }) }
             .preferredColorScheme(.dark).environment(\.scenePhase, .active))
         window.makeKeyAndVisible(); defer { window.isHidden = true; window.rootViewController = nil }
-        try? await Task.sleep(for: .milliseconds(1000)); window.layoutIfNeeded()
+        await fulfillment(of: [loaded], timeout: 15); window.layoutIfNeeded()
         XCTAssertGreaterThan(reads, 0); XCTAssertEqual(writes, 0)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let attachment = XCTAttachment(image: image); attachment.name = "wifi-existing-users-dark"
