@@ -701,7 +701,9 @@ final class OrbitTests: XCTestCase {
         XCTAssertEqual(api.serviceSnapshot?.classera?.count, 3)
         XCTAssertEqual(api.serviceSnapshot?.classera?.first?.schedulerStatus, "Online")
         XCTAssertEqual(api.serviceSnapshot?.classera?.first?.webhookStatus, "Working")
-        XCTAssertEqual(api.serviceStatus(.padel), "Billing Required")
+        // The removed WhatsApp component no longer determines Padel health.
+        XCTAssertEqual(api.serviceStatus(.padel), "Working")
+        XCTAssertEqual(api.serviceSnapshot?.padel?.first(where: { $0.isWhatsApp })?.deliveryStatus, "Billing Required")
         XCTAssertTrue(api.serviceSnapshot?.padel?.allSatisfy { $0.status == "Online" } == true)
         for delivery in ["Billing Required", "Payment Ineligible", "Delivery Failed", "Working", "Unknown"] {
             let component = PadelComponent(id: "whatsapp", name: "WhatsApp", status: "Online", deliveryStatus: delivery, lastNotification: nil)
