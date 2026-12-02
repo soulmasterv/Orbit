@@ -126,9 +126,11 @@ import UIKit
         let phase = ChannelPhaseFixture(); let api = api()
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene:scene);window.frame=CGRect(x:0,y:0,width:390,height:844)
-        window.rootViewController=UIHostingController(rootView:ChannelPhaseHost(api:api,phase:phase))
+        let loaded = expectation(description: "Verified channel snapshot loaded")
+        window.rootViewController=UIHostingController(rootView:ChannelPhaseHost(api:api,phase:phase,onSnapshotLoaded:{ loaded.fulfill() }))
         window.makeKeyAndVisible();defer{window.isHidden=true;window.rootViewController=nil}
-        await settle();XCTAssertEqual(MockURLProtocol.requests.count,1)
+        await fulfillment(of:[loaded],timeout:15)
+        XCTAssertEqual(MockURLProtocol.requests.count,1)
         phase.value = .background;await settle();phase.value = .active;await settle()
         XCTAssertEqual(MockURLProtocol.requests.count,1)
     }
@@ -150,5 +152,6 @@ import UIKit
 @MainActor private struct ChannelPhaseHost: View {
     let api: ServerAPI
     @ObservedObject var phase: ChannelPhaseFixture
-    var body: some View { NavigationStack { ClasseraSubscriberWorkspace(api:api) }.environment(\.scenePhase,phase.value) }
+    let onSnapshotLoaded: () -> Void
+    var body: some View { NavigationStack { ClasseraSubscriberWorkspace(api:api,onSnapshotLoaded:onSnapshotLoaded) }.environment(\.scenePhase,phase.value) }
 }

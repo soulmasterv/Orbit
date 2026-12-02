@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ClasseraSubscriberWorkspace: View {
     @ObservedObject var api: ServerAPI
+    var onSnapshotLoaded: (() -> Void)? = nil
     var initialChannel: ClasseraReportChannel = .whatsapp
     @Environment(\.scenePhase) private var phase
     @State private var selected = ClasseraReportChannel.whatsapp
@@ -88,7 +89,7 @@ struct ClasseraSubscriberWorkspace: View {
     private func load() async {
         guard active, !busy else { return }; let epoch = generation; busy = true
         defer { if epoch == generation { busy = false } }
-        do { let result = try await api.classeraChannelDirectory(); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; saved = [:]; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision }
+        do { let result = try await api.classeraChannelDirectory(); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; saved = [:]; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision; onSnapshotLoaded?() }
         catch { guard epoch == generation, active, !Task.isCancelled else { return }; self.error = "Subscribers could not be loaded. Check the Orbit connection and retry." }
     }
 }
