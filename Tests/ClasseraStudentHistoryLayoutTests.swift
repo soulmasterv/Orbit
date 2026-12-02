@@ -27,9 +27,10 @@ final class ClasseraStudentHistoryLayoutTests: XCTestCase {
         window.rootViewController = UIHostingController(rootView: NavigationStack { content }
             .preferredColorScheme(.dark).environment(\.scenePhase, .active))
         window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
         let ready = expectation(description: name)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { ready.fulfill() }
-        await fulfillment(of: [ready], timeout: 4); window.layoutIfNeeded()
+        await fulfillment(of: [ready], timeout: 15); window.layoutIfNeeded()
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }

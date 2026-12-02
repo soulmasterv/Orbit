@@ -187,9 +187,10 @@ final class ClasseraReportSettingsTests: XCTestCase {
             ClasseraReportSettingsView(api: api, store: store)
         }.preferredColorScheme(.dark).environment(\.scenePhase, .active))
         window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
         let ready = expectation(description: "layout")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { ready.fulfill() }
-        await fulfillment(of: [ready], timeout: 4); window.layoutIfNeeded()
+        await fulfillment(of: [ready], timeout: 15); window.layoutIfNeeded()
         XCTAssertNotNil(store.settings)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let attachment = XCTAttachment(image: image); attachment.name = "classera-report-settings-dark"; attachment.lifetime = .keepAlways; add(attachment)

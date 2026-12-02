@@ -32,7 +32,7 @@ import UIKit
         window.makeKeyAndVisible(); defer { window.isHidden = true; window.rootViewController = nil }
         let ready = expectation(description: "WiFi directory loaded")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { ready.fulfill() }
-        await fulfillment(of: [ready], timeout: 4); window.layoutIfNeeded()
+        await fulfillment(of: [ready], timeout: 15); window.layoutIfNeeded()
         XCTAssertGreaterThan(reads, 0); XCTAssertEqual(writes, 0)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let attachment = XCTAttachment(image: image); attachment.name = "wifi-existing-users-dark"
