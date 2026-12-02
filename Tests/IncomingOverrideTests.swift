@@ -110,8 +110,9 @@ import UIKit
             MockURLProtocol.handler = { request in XCTAssertEqual(request.httpMethod, "GET"); return (200, data) }
             let window = UIWindow(windowScene: scene); window.frame = scene.coordinateSpace.bounds
             window.rootViewController = UIHostingController(rootView: NavigationStack { OrbitAllowedCallersView(api: api) }.preferredColorScheme(.dark).environment(\.scenePhase, .active))
-            window.makeKeyAndVisible(); let ready = expectation(description: "Override card")
-            DispatchQueue.main.asyncAfter(deadline: .now()+1) { ready.fulfill() }; await fulfillment(of: [ready], timeout: 5)
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true; window.rootViewController = nil }
+            try? await Task.sleep(for: .milliseconds(1000))
             window.layoutIfNeeded()
             let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
             let attachment = XCTAttachment(image: image); attachment.name = active ? "incoming-override-active" : "incoming-override-ready"; attachment.lifetime = .keepAlways; add(attachment)

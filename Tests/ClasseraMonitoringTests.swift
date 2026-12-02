@@ -186,9 +186,7 @@ final class ClasseraMonitoringTests: XCTestCase {
                 ClasseraMonitoringView(api:api(),store:store,initialTab:index)
             }.preferredColorScheme(.dark).environment(\.scenePhase,.active))
             window.makeKeyAndVisible();window.endEditing(true)
-            let laidOut=expectation(description:"Layout \(index)")
-            DispatchQueue.main.asyncAfter(deadline:.now()+1.5){laidOut.fulfill()}
-            await fulfillment(of:[laidOut],timeout:5)
+            try? await Task.sleep(for: .milliseconds(1500))
             window.layoutIfNeeded()
             let picture=UIGraphicsImageRenderer(bounds:window.bounds).image{_ in window.drawHierarchy(in:window.bounds,afterScreenUpdates:true)}
             let attachment=XCTAttachment(image:picture);attachment.name="classera-monitoring-\(index)";attachment.lifetime = .keepAlways;add(attachment)

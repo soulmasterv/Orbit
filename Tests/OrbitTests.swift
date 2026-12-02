@@ -153,9 +153,7 @@ final class OrbitTests: XCTestCase {
                 window.frame = scene.coordinateSpace.bounds
                 window.rootViewController = UIHostingController(rootView: ContentView(api: api, initialTab: tab, initialDestination: destination))
                 window.makeKeyAndVisible(); window.endEditing(true)
-                let ready = expectation(description: "SwiftUI laid out \(screen) \(mode)")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { ready.fulfill() }
-                await fulfillment(of: [ready], timeout: 5)
+                try? await Task.sleep(for: .milliseconds(1000))
                 window.layoutIfNeeded()
                 let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
                 let attachment = XCTAttachment(image: image); attachment.name = "\(screen)-\(mode)"; attachment.lifetime = .keepAlways; add(attachment)

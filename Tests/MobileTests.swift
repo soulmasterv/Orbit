@@ -311,9 +311,7 @@ final class MobileTests: XCTestCase {
                     .environmentObject(store(api)).environment(\.dynamicTypeSize, size).preferredColorScheme(mode).tint(Brand.accent)
                 window.rootViewController = UIHostingController(rootView: root)
                 window.makeKeyAndVisible(); window.endEditing(true)
-                let ready = expectation(description: "Students layout ready")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { ready.fulfill() }
-                await fulfillment(of: [ready], timeout: 5)
+                try? await Task.sleep(for: .milliseconds(800))
                 window.layoutIfNeeded()
                 XCTAssertEqual(studentsStore.snapshot?.students.count, 2)
                 let searchField = try XCTUnwrap(fields(in: window).first { $0.placeholder == "Name or phone" })

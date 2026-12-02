@@ -75,9 +75,7 @@ final class DeliveryStatusTests: XCTestCase {
             ClasseraDeliveryDetail(api:api(),record:initial)
         }.preferredColorScheme(.dark).environment(\.scenePhase,.active))
         window.makeKeyAndVisible()
-        let ready=expectation(description:"Delivery refresh")
-        DispatchQueue.main.asyncAfter(deadline:.now()+1.5){ready.fulfill()}
-        await fulfillment(of:[ready],timeout:5)
+        try? await Task.sleep(for: .milliseconds(1500))
         XCTAssertTrue(MockURLProtocol.requests.contains { $0.url?.query?.contains("record_id=fixture") == true })
         XCTAssertTrue(MockURLProtocol.requests.allSatisfy { $0.httpMethod == "GET" })
         let image=UIGraphicsImageRenderer(bounds:window.bounds).image { _ in window.drawHierarchy(in:window.bounds,afterScreenUpdates:true) }

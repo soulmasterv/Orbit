@@ -133,17 +133,14 @@ import UIKit
         XCTAssertEqual(MockURLProtocol.requests.count,1)
     }
     private func settle() async {
-        let ready=expectation(description:UUID().uuidString)
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.4){ready.fulfill()}
-        await fulfillment(of:[ready],timeout:3)
+        try? await Task.sleep(for: .milliseconds(400))
     }
     private func capture<V:View>(_ name: String,content:V) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene:scene); window.frame = CGRect(x:0,y:0,width:390,height:844)
         window.rootViewController = UIHostingController(rootView:NavigationStack { content }.preferredColorScheme(.dark).environment(\.scenePhase,.active))
         window.makeKeyAndVisible(); defer { window.isHidden = true; window.rootViewController = nil }
-        let ready = expectation(description:name); DispatchQueue.main.asyncAfter(deadline:.now()+1) { ready.fulfill() }
-        await fulfillment(of:[ready],timeout:4); window.layoutIfNeeded()
+        try? await Task.sleep(for: .milliseconds(1000)); window.layoutIfNeeded()
         let image = UIGraphicsImageRenderer(bounds:window.bounds).image { _ in window.drawHierarchy(in:window.bounds,afterScreenUpdates:true) }
         let attachment = XCTAttachment(image:image); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }

@@ -341,9 +341,7 @@ final class ClasseraStudentsTests: XCTestCase {
             let window = UIWindow(windowScene: scene); window.frame = scene.coordinateSpace.bounds
             window.rootViewController = UIHostingController(rootView: view.preferredColorScheme(.dark).environment(\.scenePhase, .active))
             window.makeKeyAndVisible(); window.endEditing(true)
-            let laidOut = expectation(description: "Layout \(name)")
-            DispatchQueue.main.asyncAfter(deadline: .now()+1) { laidOut.fulfill() }
-            await fulfillment(of: [laidOut], timeout: 5)
+            try? await Task.sleep(for: .milliseconds(1000))
             window.layoutIfNeeded()
             let expectedPath = name.hasPrefix("student-databases") ? "/api/classera/sms/subscribers/channels" : name == "classera-student-controls" ? "/api/classera-students/201000000001" : "/api/classera-students"
             XCTAssertTrue(MockURLProtocol.requests.contains { $0.url?.path == expectedPath })
@@ -377,9 +375,7 @@ final class ClasseraStudentsTests: XCTestCase {
             }.preferredColorScheme(.dark).environment(\.scenePhase, .active)
                 .environment(\.dynamicTypeSize, large ? .accessibility1 : .large))
             window.makeKeyAndVisible(); window.endEditing(true)
-            let ready = expectation(description: "Student details loaded")
-            DispatchQueue.main.asyncAfter(deadline: .now()+1.5) { ready.fulfill() }
-            await fulfillment(of: [ready], timeout: 5)
+            try? await Task.sleep(for: .milliseconds(1500))
             window.layoutIfNeeded()
             for lower in [false, true] {
                 if lower, let scroll = detailsScroll(window.rootViewController!.view) {
