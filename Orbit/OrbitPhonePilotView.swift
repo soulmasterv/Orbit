@@ -97,7 +97,7 @@ struct OrbitPhonePilotView: View {
     @State private var queueLoading = false
     @State private var pairing: OrbitPhonePairing?
     private var fresh: Bool { phase == .active && api.phonePilotStatusIsFresh && (refreshed.map { Date().timeIntervalSince($0) < 20 } ?? false) }
-    private var canSend: Bool { fresh && api.canControl && !busy && !loading && pendingCommand == nil }
+    private var canSend: Bool { fresh && api.canControl && !busy && pendingCommand == nil }
     var body: some View {
         Form {
             Section("Phone connection") {
@@ -106,7 +106,7 @@ struct OrbitPhonePilotView: View {
                         do { pairing = try await api.phonePairingQR() }
                         catch { failure = "Android pairing setup could not be authorized or loaded." }
                     }
-                }.disabled(!api.canControl || busy)
+                }.disabled(!api.canControl || busy || (fresh && (value?.phone_seen_seconds.map { $0 < 20 } ?? false)))
                 if let value {
                     LabeledContent("Companion", value: fresh ? (value.phone_seen_seconds.map { $0 < 20 ? "Connected" : "Last seen \($0)s ago" } ?? "Not connected") : "Status is stale")
                     LabeledContent("USB / ADB", value: value.runtime.adb.capitalized)
@@ -127,8 +127,6 @@ struct OrbitPhonePilotView: View {
                     else { ForEach(value.health.issues ?? [], id: \.self) { Text($0).foregroundStyle(.orange) } }
                 } else {
                     Text(failure == nil ? "Checking phone backend…" : "Phone backend not verified")
-                    Text("The phone backend may not be activated yet. Controls stay disabled until a fresh status is received.")
-                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Button("Refresh") { Task { await load() } }.disabled(busy || loading)
             }
@@ -136,15 +134,14 @@ struct OrbitPhonePilotView: View {
                 Picker("Delivery", selection: Binding(get: { mode }, set: { mode = $0; dirty = true })) {
                     Text("Web notifications").tag("web")
                     Text("WhatsApp").tag("whatsapp")
-                    Text("SMS (paid)").tag("sms")
+                    Text("SMS").tag("sms")
                 }
                 Toggle("Forward incoming SMS", isOn: Binding(get: { forwarding }, set: { forwarding = $0; dirty = true }))
-                Text("SMS forwarding is separate and uses SIM credit, even with web notifications selected.").font(.caption).foregroundStyle(.secondary)
                 Button("Save settings") {
                     guard let value else { return }
                     pendingCommand = OrbitPhonePilotCommand(request_id: UUID().uuidString.lowercased(), kind: "settings", revision: value.settings.revision, mode: mode, forward_enabled: forwarding)
-                }.disabled(!dirty || busy || !fresh || !api.canControl || loading || pendingCommand != nil)
-                if let value { Text(value.settings_applied ? "Android confirmed the saved settings." : "Waiting for Android to apply settings. Monitoring must be active; SMS features need permission.").font(.caption).foregroundStyle(value.settings_applied ? Color.secondary : Color.orange) }
+                }.disabled(!dirty || busy || !fresh || !api.canControl || pendingCommand != nil)
+                if let value, !value.settings_applied { Text("Waiting for Android confirmation").foregroundStyle(.orange) }
             }
             Section("Call automation") {
                 if let value {
@@ -152,9 +149,8 @@ struct OrbitPhonePilotView: View {
                     worker("Outgoing call jobs", target: "outgoing", name: "jarvis-outgoing", state: value)
                     worker("Bluetooth recovery", target: "bluetooth", name: "jarvis-bluetooth-watch", state: value)
                 }
-                Text("Resuming outgoing jobs may place queued calls. Changes are refused during a call or when call state cannot be verified.").font(.caption).foregroundStyle(.secondary)
                 Button("Pause automation and SMS forwarding", role: .destructive) { prepareAutomation("all", enabled: false) }
-                    .disabled(busy || !fresh || !api.canControl || loading || pendingCommand != nil)
+                    .disabled(busy || !fresh || !api.canControl || pendingCommand != nil)
             }
             extraControls
             if let failure { Section { Text(failure).foregroundStyle(.red) } }
@@ -260,9 +256,6 @@ struct OrbitPhonePilotView: View {
                         }.disabled(!canSend || (channel == "sms" && value?.settings.mode != "sms"))
                     }
                 }
-                if (channels["sms"] ?? nil) != nil && value?.settings.mode != "sms" {
-                    Text("SMS tests require the companion to be in SMS mode.").font(.caption)
-                }
             }
         }
     }
@@ -294,11 +287,11 @@ struct OrbitPhonePilotView: View {
             VStack(alignment: .leading) { Text(title); Text(state.runtime.workers[name] ?? "Unknown").font(.caption).foregroundStyle(.secondary) }
             Spacer()
             Button(running ? "Pause" : "Resume") { prepareAutomation(target, enabled: !running) }
-                .buttonStyle(.bordered).disabled(busy || !fresh || !api.canControl || loading || pendingCommand != nil)
+                .buttonStyle(.bordered).disabled(busy || !fresh || !api.canControl || pendingCommand != nil)
         }
     }
     @MainActor private func load() async {
-        guard !busy && !loading && pendingCommand == nil && phase == .active && api.accessAllowed else { return }
+        guard !busy && pendingCommand == nil && phase == .active && api.accessAllowed else { return }
         loading = true
         defer { loading = false }
         do {
@@ -312,7 +305,7 @@ struct OrbitPhonePilotView: View {
         pendingCommand = OrbitPhonePilotCommand(request_id: UUID().uuidString.lowercased(), kind: "automation", target: target, enabled: enabled)
     }
     @MainActor private func send(_ command: OrbitPhonePilotCommand) async {
-        guard !busy && !loading && fresh && api.canControl && phase == .active else { return }
+        guard !busy && fresh && api.canControl && phase == .active else { return }
         busy = true; failure = nil; notice = nil
         do {
             let result = try await api.phonePilotSend(command)
@@ -359,12 +352,12 @@ extension OrbitPhonePilotCommand {
         case "cancel_call": return "Cancel this outgoing call if it is still waiting in the queue."
         case "test_notification":
             let label = channel == "sms" ? "SMS" : channel == "whatsapp" ? "WhatsApp" : "web"
-            let cost = channel == "sms" ? " This may use SIM credit." : ""
+            let cost = ""
             return "Send one \(label) test notification to \(destination ?? "the configured destination")." + cost
         default: break
         }
         if kind == "settings" {
-            return "Change delivery to \(mode ?? "web") and \(forward_enabled == true ? "enable" : "disable") incoming SMS forwarding. SMS features may use SIM credit. Android must confirm these settings."
+            return "Change delivery to \(mode ?? "web") and \(forward_enabled == true ? "enable" : "disable") incoming SMS forwarding. Android must confirm these settings."
         }
         if target == "all" && enabled == false { return "Pause call automation, request web notifications and disable SMS forwarding. Android settings may remain pending. Reboot behavior is unchanged." }
         return "\(enabled == true ? "Resume" : "Pause") \(target ?? "automation"). Resuming outgoing jobs may place queued calls. Reboot behavior is unchanged."

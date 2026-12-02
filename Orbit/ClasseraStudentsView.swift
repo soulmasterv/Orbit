@@ -428,6 +428,12 @@ struct ClasseraStudentEditor: View {
     }
     private var messagingSection: some View {
         detailGroup("Messaging") {
+            NavigationLink { ClasseraChannelControls(api: api, phone: phone, onSave: { _ in api.invalidateClasseraDirectorySnapshot() }) } label: {
+                detailAction("Delivery channel", icon: "arrow.left.arrow.right")
+            }
+            NavigationLink { ClasseraManualSMSView(api: api, phone: phone) } label: {
+                detailAction("Send SMS", icon: "message")
+            }
             NavigationLink { ClasseraPlainTextView(api: api, phone: phone) } label: {
                 detailAction("Send plain-text message", icon: "text.bubble")
             }.disabled(!loaded || busy || student?.activityStatus != .allowed)

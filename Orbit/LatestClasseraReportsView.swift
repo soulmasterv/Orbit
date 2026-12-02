@@ -20,8 +20,6 @@ struct LatestClasseraReportsSection: View {
                 .disabled(store.loading || !api.accessAllowed || phase != .active)
                 .accessibilityLabel("Refresh Classera report observations")
             }
-            Text("Last observed in bot logs. Current Classera availability is not verified.")
-                .font(.caption).foregroundStyle(.secondary)
             if store.loading {
                 ProgressView("Reading report observations…").font(.caption)
             } else if let message = store.state.message {

@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import PDFKit
 @testable import Orbit
 
 @MainActor
@@ -95,7 +96,16 @@ final class DownloadsTests: XCTestCase {
         window.rootViewController = UIHostingController(rootView: NavigationStack { DownloadPreviewView(api: api(), item: item) }.preferredColorScheme(.dark))
         window.makeKeyAndVisible(); defer { window.isHidden = true; window.rootViewController = nil }
         await fulfillment(of: [requested], timeout: 15)
-        try await Task.sleep(for: .milliseconds(600))
+        func pdfView(_ view: UIView) -> PDFView? {
+            if let pdf = view as? PDFView { return pdf }
+            for child in view.subviews { if let pdf = pdfView(child) { return pdf } }
+            return nil
+        }
+        let deadline = Date().addingTimeInterval(15)
+        while pdfView(window)?.document == nil && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        XCTAssertEqual(pdfView(window)?.document?.pageCount, 1)
         window.layoutIfNeeded()
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         let attachment = XCTAttachment(image: image); attachment.name = "downloads-pdf-preview"

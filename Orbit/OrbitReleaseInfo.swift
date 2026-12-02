@@ -19,6 +19,14 @@ struct OrbitChangelogEntry: Identifiable {
     let title: String
     let changes: [String]
     static let entries: [Self] = [
+        .init(id: "2026-12-cleaner-controls", title: "Cleaner controls and steadier reports", changes: [
+            "Tools now has icons, and AI settings are in the toolbar.",
+            "The original subscriber details return for both delivery channels.",
+            "Routine Home and phone captions and the removed Padel WhatsApp status are hidden.",
+            "Phone controls retain verified status during polling. Pairing is disabled while connected.",
+            "PDF previews use direct navigation and a stable preview container.",
+            "Automatic report refresh pauses from 4 PM until 2 PM Cairo time. Manual refresh remains available."
+        ]),
         .init(id: "2026-12-tools-and-sms", title: "Simpler contacts and tools", changes: [
             "Compact contact rows return, with fewer explanatory captions.",
             "PM2, Docker, phone controls and server traffic are grouped under Tools.",

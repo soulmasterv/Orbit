@@ -1564,8 +1564,10 @@ extension ServerAPI {
         return try JSONDecoder().decode(T.self, from: data)
     }
     func phonePilotStatus() async throws -> OrbitPhonePilotStatus {
-        invalidatePhonePilotStatus()
+        phonePilotGeneration += 1
         let generation = phonePilotGeneration
+        var verified = false
+        defer { if !verified && generation == phonePilotGeneration { phonePilotRefreshed = nil } }
         let result: OrbitPhonePilotStatus = try await phonePilotRequest("/api/jarvis-phone/status")
         guard generation == phonePilotGeneration else { throw CancellationError() }
         guard result.version == 1 else { throw URLError(.cannotParseResponse) }
@@ -1573,6 +1575,7 @@ extension ServerAPI {
         phonePilotContext = latestReportsContext
         phonePilotEpoch = studentsAccessGeneration
         phonePilotBase = activeBaseURL
+        verified = true
         return result
     }
     func phonePilotSend(_ command: OrbitPhonePilotCommand) async throws -> OrbitPhonePilotResult {

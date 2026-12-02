@@ -55,6 +55,21 @@ final class PhonePilotTests: XCTestCase {
         do { _ = try await api.phonePilotStatus(); XCTFail() } catch { }
         XCTAssertFalse(api.phonePilotStatusIsFresh)
     }
+    func testPollingKeepsVerifiedControlsUntilReadFails() async throws {
+        let instance = api(); let data = status
+        MockURLProtocol.handler = { _ in (200, data) }
+        _ = try await instance.phonePilotStatus()
+        let started = expectation(description: "Status polling started")
+        var pending: MockURLProtocol?
+        MockURLProtocol.onStart = { request in pending = request; started.fulfill() }
+        let task = Task { try await instance.phonePilotStatus() }
+        await fulfillment(of: [started], timeout: 15)
+        XCTAssertTrue(instance.phonePilotStatusIsFresh)
+        pending?.respond(status: 503, data: Data())
+        do { _ = try await task.value; XCTFail("Expected failed poll") } catch {}
+        XCTAssertFalse(instance.phonePilotStatusIsFresh)
+        MockURLProtocol.onStart = nil
+    }
     func testNoFreshStatusSendsNothingAndDoesNotAuthorize() async throws {
         var authorized = false
         let api = api(authorize: { _ in authorized = true })

@@ -35,8 +35,7 @@ extension ServerAPI {
         case .gemini: return aggregateStatus(s.gemini?.map(\.status) ?? [])
         case .classera: return aggregateStatus(s.classera?.filter { ["classera-1", "classera-2"].contains($0.id) }.flatMap { [$0.status, $0.schedulerStatus ?? "Unknown", $0.webhookStatus ?? "Unknown"] } ?? [])
         case .padel:
-            if let delivery = s.padel?.first(where: { $0.isWhatsApp })?.deliveryStatus, [.warning, .error].contains(StatusTone(delivery)) { return delivery }
-            return aggregateStatus(s.padel?.map(\.status) ?? [])
+            return aggregateStatus(s.padel?.filter { !$0.isWhatsApp }.map(\.status) ?? [])
         }
     }
     func serviceSummary(_ page: ServicePage) -> String {
@@ -48,7 +47,7 @@ extension ServerAPI {
             guard let c = serviceSnapshot?.classera?.filter({ ["classera-1", "classera-2"].contains($0.id) }), !c.isEmpty else { return "Scheduler health not reported" }
             return "\(c.filter { StatusTone($0.status) == .healthy }.count)/\(c.count) instances working"
         case .padel:
-            guard let c = serviceSnapshot?.padel, !c.isEmpty else { return "Application & delivery health" }
+            guard let c = serviceSnapshot?.padel?.filter({ !$0.isWhatsApp }), !c.isEmpty else { return "Application & delivery health" }
             return "\(c.filter { StatusTone($0.status) == .healthy }.count)/\(c.count) components online"
         }
     }
@@ -93,9 +92,7 @@ struct HomeView: View {
                 if let error = api.servicesError { Label(error, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary) }
                 SnapshotStamp(date: api.servicesUpdatedAt, failed: api.servicesError != nil)
                 LazyVStack(spacing: 10) { ForEach(api.serviceTiles) { tile($0) } }.id("services")
-                HStack { Text("Recent activity").font(.headline); Spacer(); NavigationLink("View all") { ActivityView() }.font(.caption) }
-                if library.events.isEmpty { Text("Your confirmed app actions will appear here.").font(.caption).foregroundStyle(.secondary) }
-                else { Panel { VStack(alignment: .leading, spacing: 8) { ForEach(Array(library.events.prefix(3))) { ActivityRow(event: $0) } } } }
+
             }.padding(16).scrollTargetLayout()
         }.background(Brand.background).navigationTitle("Orbit").navigationBarTitleDisplayMode(.inline)
         .scrollPosition(id: scrollAnchor, anchor: .top)

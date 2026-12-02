@@ -60,6 +60,15 @@ struct StudentsView: View {
         .navigationTitle(embedded ? "Orbit" : "Contacts").navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    NavigationLink("General settings") { StudentBotConfigView(api: api, phone: nil) }
+                    NavigationLink("Student tools") { MobileHubView(api: api) }
+                    NavigationLink("Feedback") { MobileFeedbackView(api: api, selectedID: nil) }
+                    NavigationLink("Recent events") { MobileEventsView(api: api) }
+                } label: { Image(systemName: "slider.horizontal.3").frame(minWidth: 44, minHeight: 44) }
+                .accessibilityLabel("AI settings and tools")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 RefreshIndicator(loading: store.loading) { Task { if refreshEnabled { await store.refresh() } } }
             }
@@ -80,35 +89,7 @@ struct StudentsView: View {
 
     private var directoryHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
-            NavigationLink {
-                StudentBotConfigView(api: api, phone: nil)
-            } label: {
-                HStack {
-                    Label("General Settings", systemImage: "slider.horizontal.3")
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption)
-                }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
-                .background(StudentPalette.surface, in: RoundedRectangle(cornerRadius: 9))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!api.accessAllowed)
             StudentSearchField(text: $search)
-            HStack {
-                Text("AI").font(.caption).foregroundStyle(StudentPalette.secondary)
-                Spacer()
-                Menu {
-                    NavigationLink("Student tools and settings") { MobileHubView(api: api) }
-                    NavigationLink("Feedback") { MobileFeedbackView(api: api, selectedID: nil) }
-                    NavigationLink("Recent events") { MobileEventsView(api: api) }
-                    if mobile.state?.outbox != nil {
-                        NavigationLink("Check last message") { MessageOutboxView() }
-                    }
-                } label: { Image(systemName: "ellipsis.circle").frame(minWidth: 30, minHeight: 30) }
-                    .accessibilityLabel("Student tools, feedback and events")
-            }
             if mobile.state?.outbox != nil {
                 NavigationLink { MessageOutboxView() } label: { Label("Check last message", systemImage: "tray") }
                     .font(.caption.weight(.medium))

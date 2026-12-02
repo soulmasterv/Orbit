@@ -318,7 +318,7 @@ struct ServiceDetailView: View {
                 }
             }
         case .padel:
-            let components = api.serviceSnapshot?.padel ?? []
+            let components = (api.serviceSnapshot?.padel ?? []).filter { !$0.isWhatsApp }
             if components.isEmpty { FeatureUnavailable(title: "No Padel status", message: "Application and delivery health has not been reported.") }
             Panel {
                 VStack(alignment: .leading, spacing: 12) {

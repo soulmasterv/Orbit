@@ -3,6 +3,18 @@ import XCTest
 
 @MainActor
 final class LatestClasseraReportsTests: XCTestCase {
+    func testCairoAutomaticRefreshHoldEndsAtTwoPMAndStartsAtFourPM() {
+        let parser = ISO8601DateFormatter()
+        let date: (String) -> Date = { parser.date(from: $0)! }
+        let loaded = date("2026-12-02T15:00:00+02:00")
+        for timestamp in ["2026-12-02T16:00:00+02:00", "2026-12-03T13:59:59+02:00"] {
+            XCTAssertTrue(LatestClasseraReportsStore.holdsAutomaticRefresh(now: date(timestamp), receivedAt: loaded))
+        }
+        for timestamp in ["2026-12-02T15:59:59+02:00", "2026-12-03T14:00:00+02:00"] {
+            XCTAssertFalse(LatestClasseraReportsStore.holdsAutomaticRefresh(now: date(timestamp), receivedAt: loaded))
+        }
+        XCTAssertFalse(LatestClasseraReportsStore.holdsAutomaticRefresh(now: date("2026-12-03T17:00:00+02:00"), receivedAt: loaded))
+    }
     private var defaults: UserDefaults!
     private var suite: String!
 

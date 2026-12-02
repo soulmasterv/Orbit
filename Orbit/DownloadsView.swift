@@ -69,7 +69,10 @@ struct DownloadsView: View {
                 ContentUnavailableView(search.isEmpty ? "No downloads yet" : "No matching files", systemImage: "folder")
             }
             ForEach(items) { item in
-                NavigationLink(value: item) {
+                NavigationLink {
+                    if item.isFolder { DownloadsView(api: api, folder: item) }
+                    else { DownloadPreviewView(api: api, item: item) }
+                } label: {
                     HStack(spacing: 12) {
                         Image(systemName: item.isFolder ? "folder" : "doc.text").foregroundStyle(Brand.accent)
                         VStack(alignment: .leading, spacing: 4) {
@@ -88,7 +91,6 @@ struct DownloadsView: View {
                 Text("More files are available. Update the Downloads backend to enable paging.").font(.caption)
             }
         }.scrollContentBackground(.hidden).background(Brand.background)
-            .modifier(DownloadsDestinations(api: api, root: folder == nil))
             .navigationTitle(folder?.name ?? "Downloads").navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, prompt: "Search files")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }.disabled(loading) } }
@@ -130,19 +132,6 @@ struct DownloadsView: View {
     }
 }
 
-private struct DownloadsDestinations: ViewModifier {
-    let api: ServerAPI
-    let root: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if root {
-            content.navigationDestination(for: OrbitDownloadItem.self) { item in
-                if item.isFolder { DownloadsView(api: api, folder: item) }
-                else { DownloadPreviewView(api: api, item: item) }
-            }
-        } else { content }
-    }
-}
-
 struct DownloadPreviewView: View {
     @ObservedObject var api: ServerAPI
     let item: OrbitDownloadItem
@@ -152,7 +141,7 @@ struct DownloadPreviewView: View {
     @State private var generation = 0
     @State private var snapshotContext: UUID?
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if let data, (item.name as NSString).pathExtension.lowercased() == "pdf" { OrbitPDFPreview(data: data) }
             else if let data, let image = UIImage(data: data) {
                 ScrollView([.horizontal, .vertical]) { Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: 1200) }
@@ -179,15 +168,20 @@ struct DownloadPreviewView: View {
         guard api.accessAllowed && !loading && item.previewable else { return }
         generation += 1; let epoch = generation; loading = true; failure = nil
         defer { if epoch == generation { loading = false } }
+        let context = api.latestReportsContext
         do {
             let result = try await api.downloadFile(id: item.id)
             guard epoch == generation && api.accessAllowed && !Task.isCancelled else { return }
             let ext = (item.name as NSString).pathExtension.lowercased()
-            if ext == "pdf" { guard PDFDocument(data: result) != nil else { throw OrbitDownloadsError.invalid } }
+            if ext == "pdf" {
+                let valid = await Task.detached(priority: .userInitiated) { PDFDocument(data: result) != nil }.value
+                guard valid else { throw OrbitDownloadsError.invalid }
+            }
             else if ext == "txt" { guard String(data: result, encoding: .utf8) != nil else { throw OrbitDownloadsError.invalid } }
             else { guard UIImage(data: result) != nil else { throw OrbitDownloadsError.invalid } }
+            guard epoch == generation, api.accessAllowed, api.latestReportsContext == context, !Task.isCancelled else { return }
             data = result
-            snapshotContext = api.latestReportsContext
+            snapshotContext = context
         } catch {
             guard epoch == generation && api.accessAllowed && !ServerAPI.isRefreshCancellation(error) else { return }
             failure = OrbitDownloadsError.message(error)

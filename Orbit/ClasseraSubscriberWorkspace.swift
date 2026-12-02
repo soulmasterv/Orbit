@@ -49,7 +49,7 @@ struct ClasseraSubscriberWorkspace: View {
                         if let error { Text(error).foregroundStyle(.orange); Button("Retry") { Task { await load() } }.disabled(busy) }
                     }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
                     ForEach(Array(students.enumerated()), id: \.element.id) { index, student in
-                        NavigationLink { ClasseraSubscriberProfile(api: api, phone: student.phone, onSave: { saved[$0.phone] = $0 }) } label: {
+                        NavigationLink { ClasseraStudentEditor(api: api, phone: student.phone) } label: {
                             StudentCompactRow(name: student.name.isEmpty ? student.phone : student.name,
                                 phone: student.phone,
                                 chips: subscriptions(student, channel: selected).map(\.directoryLabel),
