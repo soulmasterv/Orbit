@@ -86,7 +86,7 @@ class DeliveryTests(unittest.TestCase):
     def test_no_ai_preference_does_not_receive_ai_summary(self):
         artifact={'class_name':'12F','report_date':'2026-12-01','filename':self.pdf.name,'summary':'AI detail'}
         body=sms_body(artifact,False,3,self.worker['segments']);self.assertNotIn('AI detail',body)
-        self.assertIn('AI detail',sms_body(artifact,True,3,self.worker['segments']))
+        self.assertNotIn('AI detail',sms_body(artifact,True,3,self.worker['segments']))
     def test_report_link_date_mismatch_and_path_escape_are_rejected(self):
         self.assertEqual(public_link('12F','2026-12-01','12F 1_12.pdf'),'www.labbing.space/12F/1_12.pdf')
         with self.assertRaises(ValueError):public_link('12F','2026-12-02',self.pdf.name)

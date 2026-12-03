@@ -28,6 +28,8 @@ struct InternetTrackerView: View {
     @State private var shared: InternetRecordingShare?
     @State private var audioError: String?
     @State private var historyDetail: InternetTrackerSnapshot.Event?
+    @State private var editingName = false
+    @State private var nameDraft = ""
     private var active: Bool { api.accessAllowed && phase != .background }
     private var editable: Bool { active && phase == .active && api.canControl && !store.busy && !store.uncertain }
 
@@ -35,6 +37,10 @@ struct InternetTrackerView: View {
         Form {
             if active {
                 if let value = store.value {
+                    Section {
+                        LabeledContent("Name", value: value.name?.isEmpty == false ? value.name! : phone)
+                        Button("Edit name") { nameDraft = value.name ?? ""; editingName = true }.disabled(!editable)
+                    }
                     Section {
                         Toggle("Allow Internet checks", isOn: Binding(get: { value.permissionGranted }, set: {
                             var change = InternetTrackerChange(action: "permission", revision: value.revision); change.enabled = $0; action = change
@@ -59,6 +65,15 @@ struct InternetTrackerView: View {
             }
         }
         .navigationTitle("Internet Tracker").navigationBarTitleDisplayMode(.inline)
+        .alert("Contact name", isPresented: $editingName) {
+            TextField("Name", text: $nameDraft)
+            Button("Save") {
+                guard let value = store.value else { return }
+                var change = InternetTrackerChange(action: "name", revision: value.revision); change.name = nameDraft
+                Task { _ = await store.submit(change) { try await api.updateInternetTracker(phone: phone, change: $0) } }
+            }.disabled(nameDraft.count > 120)
+            Button("Cancel", role: .cancel) {}
+        }
         .sheet(item: $action) { InternetTrackerActionView(api: api, store: store, phone: phone, initial: $0) }
         .sheet(item: $shared) { InternetRecordingShareView(file: $0.url) }
         .sheet(item: $historyDetail) { event in
@@ -77,7 +92,7 @@ struct InternetTrackerView: View {
             }
         }
         .task(id: "\(api.latestReportsContext)|\(active)|\(phone)") {
-            store.clear(); cleanup(); action = nil; historyDetail = nil
+            store.clear(); cleanup(); action = nil; historyDetail = nil; editingName = false; nameDraft = ""
             guard active else { return }
             await load()
             while !Task.isCancelled && active {

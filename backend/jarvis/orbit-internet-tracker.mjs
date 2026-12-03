@@ -51,7 +51,7 @@ export class OrbitInternetTracker {
  view(phone){
   this.phone(phone);const s=this.requests.read(),row=s.users?.[phone]||{},owner=this.requests.owners.includes(phone),jobs=this.jobs(phone);
   const lines=row.lines|| (row.landline?[{number:row.landline,carrier:'vodafone'}]:[]);
-  return {version:1,phone,allowed:this.requests.allowed(phone,s),permissionGranted:owner||s.invites?.[phone]===true,permissionEditable:!owner,friendChecksEnabled:s.friendsEnabled===true,revision:this.revision(s,phone),policy:this.requests.policy(),audioProvider:this.requests.providerName(),
+  return {version:1,phone,name:typeof row.name==='string'?row.name:null,allowed:this.requests.allowed(phone,s),permissionGranted:owner||s.invites?.[phone]===true,permissionEditable:!owner,friendChecksEnabled:s.friendsEnabled===true,revision:this.revision(s,phone),policy:this.requests.policy(),audioProvider:this.requests.providerName(),
    lines:[0,1].map(i=>({slot:i+1,number:lines[i]?.number??null,provider:lines[i]?.carrier??null,weekly:!!lines[i]?.schedule?.enabled,nextAt:lines[i]?.schedule?.enabled?lines[i].schedule.nextAt??null:null,channel:lines[i]?.schedule?.channel??null})),
    pending:jobs.some(j=>['queued','running'].includes(j.status)),history:jobs.slice(0,100).map(j=>{
     const r=this.result(j),parts=remaining(r,j.carrier),recording=this.recording(j,r);
@@ -62,13 +62,20 @@ export class OrbitInternetTracker {
  saveLedger(value){const temp=this.operations+'.tmp';fs.writeFileSync(temp,JSON.stringify(value),{mode:0o600});fs.renameSync(temp,this.operations);}
  mutate(phone,body){
   this.phone(phone);
-  if(!body||typeof body!=='object'||!UUID.test(body.request_id||'')||!['permission','line','delete_line','check','schedule'].includes(body.action))throw new TrackerError('Invalid request');
-  const allowedKeys={permission:['enabled'],line:['slot','number','provider'],delete_line:['slot'],check:['slot','channel','policy','confirmed'],schedule:['slot','enabled','channel','policy','confirmed']}[body.action];
+  if(!body||typeof body!=='object'||!UUID.test(body.request_id||'')||!['permission','name','line','delete_line','check','schedule'].includes(body.action))throw new TrackerError('Invalid request');
+  const allowedKeys={permission:['enabled'],name:['name'],line:['slot','number','provider'],delete_line:['slot'],check:['slot','channel','policy','confirmed'],schedule:['slot','enabled','channel','policy','confirmed']}[body.action];
   if(Object.keys(body).some(k=>!['request_id','action','revision',...allowedKeys].includes(k)))throw new TrackerError('Invalid request');
   const ledger=this.ledger(),hash=crypto.createHash('sha256').update(JSON.stringify([phone,body])).digest('hex');
   if(ledger[body.request_id]){if(ledger[body.request_id].hash!==hash)throw new TrackerError('Request changed',409);return {...this.view(phone),operation:ledger[body.request_id].result??'unknown'};}
   if(Object.keys(ledger).length>=1000)throw new TrackerError('Operation history is full',503);
   const s=this.requests.read();if(body.revision!==this.revision(s,phone))throw new TrackerError('Settings changed. Refresh first.',409);
+  if(body.action==='name'){
+   if(typeof body.name!=='string'||body.name.trim().length>120||/[\u0000-\u001f\u007f]/.test(body.name))throw new TrackerError('Invalid name');
+   ledger[body.request_id]={hash,result:'unknown'};this.saveLedger(ledger);
+   s.users??={};s.users[phone]={...(s.users[phone]||{}),name:body.name.trim()};this.requests.save(s);
+   ledger[body.request_id].result='saved';this.saveLedger(ledger);
+   return {...this.view(phone),operation:'saved'};
+  }
   if(body.action==='permission'){
    if(typeof body.enabled!=='boolean'||this.requests.owners.includes(phone))throw new TrackerError('Owner access cannot be changed');
   }else if(![1,2].includes(body.slot))throw new TrackerError('Choose line 1 or 2');

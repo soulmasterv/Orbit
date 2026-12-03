@@ -109,7 +109,7 @@ enum StudentsFilter: String, CaseIterable, Identifiable {
 }
 
 enum StudentsDirectory {
-    static func countLabel(_ count: Int) -> String { "\(count) \(count == 1 ? "student" : "students")" }
+    static func countLabel(_ count: Int) -> String { "\(count) \(count == 1 ? "contact" : "contacts")" }
     static func grades(in students: [Student]) -> [String] {
         Array(Set(students.filter { $0.state == "active" }.compactMap(\.grade).filter { !$0.isEmpty }))
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }

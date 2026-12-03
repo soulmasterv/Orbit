@@ -4,6 +4,15 @@ import fs from 'node:fs';import os from 'node:os';import path from 'node:path';i
 import {OrbitInternetTracker,remaining} from './orbit-internet-tracker.mjs';
 import http from 'node:http';
 const PHONE='201000000002',OWNER='201000000001';
+test('renaming an Internet contact preserves permission, lines and schedules without calls',t=>{
+ const f=fixture(t);f.line(1);const before=f.requests.read();
+ const value=f.change('name',{name:'Internet contact'});
+ assert.equal(value.name,'Internet contact');assert.equal(f.calls,0);
+ const after=f.requests.read();
+ assert.deepEqual(after.users[PHONE].lines,before.users[PHONE].lines);
+ assert.deepEqual(after.invites,before.invites);
+ assert.throws(()=>f.change('name',{name:'bad\nname'}));assert.equal(f.calls,0);
+});
 test('directory includes existing users, invited contacts and owner without jobs or writes',t=>{
  const f=fixture(t);f.line(1);f.line(2,'we');
  const s=f.requests.read();s.users[PHONE].name='Saved contact';s.users['201000000003']={lines:[{number:'0445678901',carrier:'we'}],providerConsent:'private fixture'};f.requests.save(s);

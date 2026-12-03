@@ -51,7 +51,6 @@ struct OrbitToolsView: View {
             NavigationLink { OrbitPhonePilotView(api: api) } label: { Label("Phone controls", systemImage: "iphone") }
             NavigationLink { JarvisView(api: api) } label: { Label("JARVIS", systemImage: "waveform") }
             NavigationLink { DownloadsView(api: api) } label: { Label("Downloads", systemImage: "folder") }
-            NavigationLink { CompactServicesOverview(api: api) } label: { Label("Services", systemImage: "server.rack") }
             NavigationLink { AIKeyUsageView(api: api) } label: { Label("AI Key Usage", systemImage: "key") }
             NavigationLink { VnStatView(api: api) } label: { Label("Server traffic", systemImage: "chart.bar.xaxis") }
         }.navigationTitle("Tools")

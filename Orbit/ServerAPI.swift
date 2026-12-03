@@ -55,6 +55,7 @@ final class ServerAPI: ObservableObject {
     @Published private(set) var accessAllowed: Bool
     @Published private(set) var retainsReadSnapshots = false
     @Published private(set) var classeraDirectoryRevision = 0
+    @Published private(set) var internetDirectoryRevision = 0
     func invalidateClasseraDirectorySnapshot() {
         if accessAllowed {
             classeraDirectoryRevision += 1
@@ -709,6 +710,63 @@ final class ServerAPI: ObservableObject {
         let result = try JSONDecoder().decode(ManualSMSOptions.self, from: data)
         guard result.version == 1, result.phone == phone else { throw ClasseraDirectoryFailure.uncertain }
         return result
+    }
+    func personalSMSOutbox() async throws -> PersonalSMSOutbox {
+        let value: PersonalSMSOutbox = try await phonePilotRequest("/api/jarvis-phone/sms")
+        guard value.version == 1 else { throw ClasseraDirectoryFailure.uncertain }; return value
+    }
+    func sendPersonalSMS(_ payload: PersonalSMSPayload) async throws -> PersonalSMSReceipt {
+        guard canControl, !actionBusy, !Task.isCancelled, OrbitCallerNumber.normalized(payload.phone) == payload.phone else { throw CancellationError() }
+        actionBusy = true; defer { actionBusy = false }
+        let context = latestReportsContext, epoch = studentsAccessGeneration
+        try await authorizeConfirmed("Send this SMS from the JARVIS phone to \(payload.phone).")
+        try await DeviceAuthorization.waitForCallForeground(isForeground: phonePilotIsForeground, mayContinue: {
+            self.accessAllowed && context == self.latestReportsContext && epoch == self.studentsAccessGeneration && !Task.isCancelled
+        })
+        let encoded = try JSONEncoder().encode(payload)
+        do {
+            let value: PersonalSMSReceipt = try await phonePilotRequest("/api/jarvis-phone/sms", method: "POST", body: encoded)
+            guard value.id == payload.request_id else { throw ClasseraDirectoryFailure.uncertain }
+            return value
+        } catch let failure as HTTPFailure where [400,401,403,404,409,422,503].contains(failure.status) {
+            throw failure
+        } catch { throw ClasseraDirectoryFailure.uncertain }
+    }
+    func classeraChannelPolicy() async throws -> ClasseraChannelPolicySettings {
+        let data = try await classeraChannelData("/api/classera/channel-policy")
+        let value = try JSONDecoder().decode(ClasseraChannelPolicySettings.self, from: data)
+        guard value.version == 1, ["whatsapp", "sms"].contains(value.default_channel) else { throw ClasseraDirectoryFailure.uncertain }
+        return value
+    }
+    func classeraBulkOperation(_ id: String) async throws -> ClasseraChannelBulkOperation {
+        guard UUID(uuidString: id) != nil else { throw CancellationError() }
+        let data = try await classeraChannelData("/api/classera/channel-policy/operations/" + id)
+        let value = try JSONDecoder().decode(ClasseraChannelBulkOperation.self, from: data)
+        guard value.id == id else { throw ClasseraDirectoryFailure.uncertain }; return value
+    }
+    func previewClasseraBulkChannel(_ command: ClasseraChannelPolicyCommand) async throws -> ClasseraChannelBulkOperation {
+        guard canControl, command.action == "preview" else { throw CancellationError() }
+        let data = try await classeraChannelData("/api/classera/channel-policy", method: "POST", body: JSONEncoder().encode(command))
+        let value = try JSONDecoder().decode(ClasseraChannelBulkOperation.self, from: data)
+        guard value.id == command.request_id else { throw ClasseraDirectoryFailure.uncertain }; return value
+    }
+    private func confirmedClasseraPolicy(_ command: ClasseraChannelPolicyCommand) async throws -> Data {
+        guard canControl, !actionBusy, ["default", "apply"].contains(command.action), !Task.isCancelled else { throw CancellationError() }
+        actionBusy = true; defer { actionBusy = false }
+        let context = latestReportsContext, epoch = studentsAccessGeneration
+        try await authorizeConfirmed(command.action == "default" ? "Change the default channel for future Classera subscriptions." : "Move eligible Classera delivery channels. No messages will be sent.")
+        try await DeviceAuthorization.waitForCallForeground(isForeground: phonePilotIsForeground, mayContinue: {
+            self.accessAllowed && context == self.latestReportsContext && epoch == self.studentsAccessGeneration && !Task.isCancelled
+        })
+        return try await classeraChannelData("/api/classera/channel-policy", method: "POST", body: JSONEncoder().encode(command))
+    }
+    func applyClasseraBulkChannel(_ command: ClasseraChannelPolicyCommand) async throws -> ClasseraChannelBulkOperation {
+        let value = try JSONDecoder().decode(ClasseraChannelBulkOperation.self, from: await confirmedClasseraPolicy(command))
+        guard value.id == command.operation_id else { throw ClasseraDirectoryFailure.uncertain }; return value
+    }
+    func saveClasseraChannelPolicy(_ command: ClasseraChannelPolicyCommand) async throws -> ClasseraChannelPolicySettings {
+        let value = try JSONDecoder().decode(ClasseraChannelPolicySettings.self, from: await confirmedClasseraPolicy(command))
+        guard value.default_channel == command.channel else { throw ClasseraDirectoryFailure.uncertain }; return value
     }
     func sendManualSMS(_ phone: String, payload: ManualSMSPayload) async throws -> ManualSMSReceipt {
         guard ClasseraPhone.valid(phone), canControl, !actionBusy, !Task.isCancelled else { throw CancellationError() }
@@ -1782,6 +1840,7 @@ extension ServerAPI {
             guard maySubmit() else { throw CancellationError() }
             let result: InternetTrackerSnapshot = try await self.jarvisNativeRequest("/api/jarvis/internet/" + phone, method: "POST", body: JSONEncoder().encode(change))
             guard result.phone == phone, result.version == 1 else { throw URLError(.cannotParseResponse) }
+            if change.action == "name" { self.internetDirectoryRevision += 1 }
             return result
         }
     }

@@ -14,11 +14,13 @@ private struct OrbitAllowedCallerRow: View {
                 HStack(spacing: 7) {
                     Circle().fill(caller.enabled ? Color.green : Color.gray).frame(width: 6, height: 6)
                     Text(caller.enabled ? "Enabled" : "Disabled")
-                    Text("·")
-                    Text(overridden ? "Temporarily overridden" : OrbitIncomingMode.title(caller.currentMode))
                 }.font(.caption).foregroundStyle(overridden ? Color.orange : Color.secondary)
             }
             Spacer(minLength: 0)
+            Text(overridden ? "Override active" : OrbitIncomingMode.title(caller.currentMode))
+                .font(.caption.weight(.medium)).multilineTextAlignment(.trailing)
+                .padding(.horizontal, 9).padding(.vertical, 6)
+                .background(overridden ? Color.orange.opacity(0.12) : Color.blue.opacity(0.12), in: Capsule())
         }.padding(.vertical, 5)
     }
 }
@@ -28,13 +30,18 @@ struct OrbitAllowedCallersView: View {
     @StateObject private var state = OrbitAllowedCallersState()
     @Environment(\.scenePhase) private var phase
     @State private var editor: OrbitCallerDraft?
+    @State private var search = ""
     private var active: Bool { api.accessAllowed && phase != .background }
     private var canEdit: Bool { active && phase == .active && api.canControl && !state.busy && !state.needsRefresh && state.snapshot != nil }
 
     var body: some View {
         List {
             if active {
-                OrbitIncomingOverrideCard(api: api, state: state)
+                Section {
+                    NavigationLink { OrbitWiFiView(api: api) } label: {
+                        Label("WiFi users", systemImage: "wifi.circle.fill").foregroundStyle(.teal)
+                    }
+                }
                 Section {
                     if state.busy { ProgressView("Updating callers…") }
                     if let error = state.error {
@@ -43,7 +50,7 @@ struct OrbitAllowedCallersView: View {
                     }
                     if let snapshot = state.snapshot {
                         if snapshot.callers.isEmpty { Text("No allowed callers yet.").foregroundStyle(.secondary) }
-                        ForEach(snapshot.callers) { caller in
+                        ForEach(snapshot.callers.filter { search.isEmpty || "\($0.displayName) \($0.number)".localizedCaseInsensitiveContains(search) }) { caller in
                             NavigationLink {
                                 callerDetail(caller.number)
                             } label: {
@@ -55,6 +62,7 @@ struct OrbitAllowedCallersView: View {
             }
         }
         .navigationTitle("Allowed Callers")
+        .searchable(text: $search, prompt: "Name or number")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -132,7 +140,7 @@ struct OrbitAllowedCallerDetail: View {
                 Section("Assigned modes") {
                     ForEach(caller.displayModes, id: \.self) { Text(OrbitIncomingMode.title($0)) }
                 }
-                Section { NavigationLink("Calls") { ContactCallsView(api: api, phone: number) } }
+                Section { NavigationLink { InternetTrackerView(api: api, phone: number) } label: { Label("WiFi", systemImage: "wifi.circle.fill").foregroundStyle(.teal) } }
                 Section {
                     Button("Edit caller") { editor = OrbitCallerDraft(caller) }.disabled(!canEdit)
                     NavigationLink("Call history") { OrbitDiaaCallHistoryView(api: api, number: caller.number, name: caller.name) }

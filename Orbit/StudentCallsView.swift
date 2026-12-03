@@ -5,27 +5,34 @@ struct StudentCallsView: View {
 
     var body: some View {
         List {
+            Section {
             NavigationLink {
                 OrbitWhatsAppInboxView(api: api)
             } label: {
                 Label("WhatsApp", systemImage: "message.fill")
             }
             .disabled(!api.accessAllowed)
+            NavigationLink { PersonalSMSView(api: api) } label: {
+                Label("SMS", systemImage: "bubble.left.fill")
+            }.disabled(!api.accessAllowed)
+            }
+            Section {
             NavigationLink {
-                FunCallsWorkspaceView(api: api)
+                ExternalCallsSettingsView(api: api)
             } label: {
-                Label("Fun calls", systemImage: "phone.fill")
+                Label("External Calls Settings", systemImage: "phone.badge.waveform")
             }
             .disabled(!api.accessAllowed)
             .accessibilityIdentifier("students.funCalls")
+            }
+            Section {
             NavigationLink {
                 OrbitAllowedCallersView(api: api)
             } label: {
                 Label("Allowed Callers", systemImage: "person.crop.circle.badge.checkmark")
             }
             .disabled(!api.accessAllowed)
-            NavigationLink { OrbitWiFiView(api: api) } label: { Label("WiFi", systemImage: "wifi") }
-                .disabled(!api.accessAllowed)
+            }
         }
         .scrollContentBackground(.hidden)
         .background(StudentPalette.background)

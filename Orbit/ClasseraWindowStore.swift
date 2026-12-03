@@ -11,6 +11,12 @@ final class ClasseraWindowStore: ObservableObject {
     private var freshness = ReadSnapshotFreshness()
     private var flight: (phone: String, task: Task<Void, Never>)?
     private let fetch: ((String) async throws -> ClasseraMessagingResponse)?
+    var canSendPlaintext: Bool {
+        guard error == nil, let response else { return false }
+        return response.whatsappWindows.contains {
+            $0.canSendPlaintext == true && ($0.remainingSeconds(since: receivedInstant) ?? 0) > 0
+        }
+    }
     init(fetch: ((String) async throws -> ClasseraMessagingResponse)? = nil) { self.fetch = fetch }
     func clear(preserveSnapshot: Bool = false) {
         generation += 1; flight?.task.cancel(); flight = nil

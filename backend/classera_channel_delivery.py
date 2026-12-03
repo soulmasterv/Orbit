@@ -31,12 +31,7 @@ def sms_body(artifact,include_ai,max_parts,segments):
     link=public_link(artifact['class_name'],artifact['report_date'],artifact['filename'])
     body='Classera '+artifact['class_name']+' | '+artifact['report_date']+'\n'+link
     if segments(body)[-1]>max_parts:raise ValueError('message_too_long')
-    if include_ai:
-        for line in artifact['summary'].splitlines():
-            text=re.sub('[*#`]+','',line).strip()
-            if not text:continue
-            candidate=body+'\n'+text
-            if segments(candidate)[-1]<=max_parts:body=candidate
+    # SMS reports are link-only, regardless of a saved WhatsApp AI preference.
     return body
 
 class RoutingDirectory:

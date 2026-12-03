@@ -44,6 +44,9 @@ class Channels:
               run_id TEXT PRIMARY KEY,report TEXT NOT NULL,class_name TEXT NOT NULL,
               report_date TEXT NOT NULL,summary TEXT NOT NULL,pdf_hash TEXT NOT NULL,
               filename TEXT NOT NULL,forced INTEGER NOT NULL,created_at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS orbit_channel_policy(
+              id INTEGER PRIMARY KEY CHECK(id=1),channel TEXT NOT NULL CHECK(channel IN ('whatsapp','sms')),revision INTEGER NOT NULL);
+            INSERT OR IGNORE INTO orbit_channel_policy VALUES(1,'whatsapp',0);
             ''')
     @staticmethod
     def phone(value):
@@ -51,7 +54,9 @@ class Channels:
         return value
     def selection(self,c,phone,klass):
         row=c.execute('SELECT channel,revision FROM orbit_report_channels WHERE phone=? AND class_name=?',(phone,klass)).fetchone()
-        return (row['channel'],row['revision']) if row else ('whatsapp',0)
+        if row:return row['channel'],row['revision']
+        policy=c.execute('SELECT channel FROM orbit_channel_policy WHERE id=1').fetchone()
+        return (policy['channel'] if policy else 'whatsapp'),0
     def record(self,c,identity,details=False):
         result=self.sms.record(c,identity,details)
         production=bool(self.production());result['production_approved']=production

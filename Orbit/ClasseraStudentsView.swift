@@ -253,7 +253,7 @@ struct ClasseraStudentEditor: View {
         }.modifier(StudentAppearance())
         .scrollPosition(id: scrollAnchor, anchor: .top)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Student details").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Contact details").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(busy)
         .sheet(isPresented: $editName) {
             NavigationStack {
@@ -377,7 +377,7 @@ struct ClasseraStudentEditor: View {
                         if !row.editable { Text("Legacy subscription preserved").font(.caption).foregroundStyle(.secondary) }
                     }
                     Spacer(minLength: 8)
-                    if row.editable {
+                    if row.editable && channel == .whatsapp {
                         Menu {
                             ForEach(ClasseraSubscriptionMode.allCases) { mode in
                                 Button(mode.rawValue) {
@@ -397,6 +397,13 @@ struct ClasseraStudentEditor: View {
                 Divider()
             }
             ForEach(["12F", "12E"].filter { klass in !rows.contains { $0.className == klass } }, id: \.self) { klass in
+                if channel == .sms {
+                    Button("Add " + ClasseraClass.title(klass)) {
+                        guard canSave && canAddClass else { return }
+                        rows.append(ClasseraSubscription(className: klass, name: student?.profileName ?? "", aiEnabled: 0, status: "active"))
+                        Task { await save() }
+                    }.disabled(!canSave || !canAddClass)
+                } else {
                 Menu {
                     ForEach(ClasseraSubscriptionMode.allCases) { mode in
                         Button(mode.rawValue) {
@@ -409,6 +416,7 @@ struct ClasseraStudentEditor: View {
                     }
                 } label: { Label("Add " + ClasseraClass.title(klass), systemImage: "plus.circle") }
                 .disabled(!canSave || !canAddClass)
+                }
             }
             if student?.hasPendingClass == true {
                 NavigationLink { ClasseraMonitoringView(api: api) } label: {
@@ -433,9 +441,11 @@ struct ClasseraStudentEditor: View {
                 detailAction("Delivery history", icon: "doc.text")
             }.disabled(!loaded || busy)
             } else {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
             NavigationLink { ClasseraPlainTextView(api: api, phone: phone) } label: {
                 detailAction("Send message", icon: "text.bubble")
-            }.disabled(!loaded || busy || student?.activityStatus != .allowed)
+            }.disabled(!loaded || busy || student?.activityStatus != .allowed || !windowStore.canSendPlaintext)
+            }
             Divider()
             NavigationLink { ClasseraMonitoringView(api: api, initialTab: 1, initialSearch: phone) } label: {
                 detailAction("Delivery history", icon: "doc.text")
@@ -465,7 +475,7 @@ struct ClasseraStudentEditor: View {
                             Image(systemName: "chevron.right").font(.caption)
                         }.padding(.vertical, 5)
                     }.disabled(!loaded || busy || !api.accessAllowed || student.activityStatus == .unknown)
-                    if action != .remove { Divider() }
+                    if action != managementActions(student.activityStatus).last { Divider() }
                 }
             } else {
                 Text("Load student details to manage access.").foregroundStyle(StudentPalette.secondary)

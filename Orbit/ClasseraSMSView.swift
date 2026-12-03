@@ -97,17 +97,22 @@ struct ClasseraManualSMSView: View {
     @State private var loadedContext: UUID?
     @Environment(\.scenePhase) private var phase
     private var active: Bool { api.accessAllowed && phase == .active }
-    private var selected: ManualSMSOptions.ClassOption? { options?.classes.first { $0.class_name == klass } }
+    private var selected: ManualSMSOptions.ClassOption? {
+        if kind == "text" { return options?.classes.first(where: \.can_send) ?? options?.classes.first }
+        return options?.classes.first { $0.class_name == klass }
+    }
     var body: some View {
         Form {
             Section {
                 Text(phone).textSelection(.enabled)
-                Picker("Class", selection: $klass) { ForEach(options?.classes ?? []) { Text($0.class_name).tag($0.class_name) } }
+                if kind == "report" {
+                    Picker("Class", selection: $klass) { ForEach(options?.classes ?? []) { Text($0.class_name).tag($0.class_name) } }
+                }
                 Picker("Send", selection: $kind) { Text("Text message").tag("text"); Text("Daily report").tag("report") }
                 if kind == "text" { TextField("Message", text: $text, axis: .vertical).lineLimit(4...10) }
                 Button("Review SMS") {
                     guard let selected else { return }
-                    pending = ManualSMSPayload(request_id: UUID().uuidString.lowercased(), class_name: klass, kind: kind,
+                    pending = ManualSMSPayload(request_id: UUID().uuidString.lowercased(), class_name: selected.class_name, kind: kind,
                         text: kind == "text" ? text.trimmingCharacters(in: .whitespacesAndNewlines) : "", expected_revision: selected.revision, confirmed: true)
                 }.disabled(!active || !api.canControl || busy || locked || selected?.can_send != true || (kind == "text" && (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.count > 1000)))
             }

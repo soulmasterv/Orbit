@@ -10,7 +10,6 @@ struct ClasseraSubscriberWorkspace: View {
     @State private var value: ClasseraSMSDirectory?
     @State private var saved: [String: ClasseraSMSStudent] = [:]
     @State private var search = ""
-    @State private var klass = ""
     @State private var busy = false
     @State private var error: String?
     @State private var generation = UUID()
@@ -20,13 +19,13 @@ struct ClasseraSubscriberWorkspace: View {
     private var active: Bool { api.accessAllowed && phase != .background }
     private var identities: [ClasseraSMSStudent] { (value?.students ?? []).map { saved[$0.phone] ?? $0 } }
     private func subscriptions(_ student: ClasseraSMSStudent, channel: ClasseraReportChannel) -> [ClasseraSMSStudent.Subscription] {
-        student.subscriptions.filter { (klass.isEmpty || $0.class_name == klass) && ($0.channels?.selected == channel || ($0.channels == nil && channel == .whatsapp)) }
+        student.subscriptions.filter { ($0.channels?.selected == channel || ($0.channels == nil && channel == .whatsapp)) }
     }
     private func count(_ channel: ClasseraReportChannel) -> Int { identities.filter { !subscriptions($0, channel: channel).isEmpty }.count }
     private var students: [ClasseraSMSStudent] {
         let matching = identities.filter { student in
             (search.isEmpty || "\(student.name) \(student.phone)".localizedCaseInsensitiveContains(search)) &&
-            (!subscriptions(student, channel: selected).isEmpty || (student.subscriptions.isEmpty && selected == .whatsapp && klass.isEmpty))
+            (!subscriptions(student, channel: selected).isEmpty || (student.subscriptions.isEmpty && selected == .whatsapp))
         }
         return matching.filter { !$0.isSuspended } + matching.filter(\.isSuspended)
     }
@@ -40,25 +39,24 @@ struct ClasseraSubscriberWorkspace: View {
                     VStack(spacing: 12) {
                         StudentSearchField(text: $search)
                         HStack {
-                            Text("\(students.count) subscribers").font(.caption).foregroundStyle(StudentPalette.secondary)
+                            Text("\(students.count) \(students.count == 1 ? "contact" : "contacts")").font(.caption).foregroundStyle(StudentPalette.secondary)
                             Spacer()
-                            Picker("Class", selection: $klass) { Text("All classes").tag(""); ForEach(value?.classes ?? []) { Text($0.class_name).tag($0.class_name) } }.labelsHidden()
                         }
                         if selected == .sms, value?.production_approved == false { Text("SMS sending is off pending approval.").font(.caption).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading) }
-                        if busy && value == nil { ProgressView("Loading subscribers…") }
+                        if busy && value == nil { ProgressView("Loading contacts…") }
                         if let error { Text(error).foregroundStyle(.orange); Button("Retry") { Task { await load() } }.disabled(busy) }
                     }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
                     ForEach(Array(students.enumerated()), id: \.element.id) { index, student in
                         NavigationLink { ClasseraStudentEditor(api: api, phone: student.phone, channel: selected) } label: {
                             StudentCompactRow(name: student.name.isEmpty ? student.phone : student.name,
                                 phone: student.phone,
-                                chips: subscriptions(student, channel: selected).map(\.directoryLabel),
+                                chips: subscriptions(student, channel: selected).map { selected == .sms ? $0.class_name + ($0.status == "active" ? "" : " · " + $0.statusLabel) : $0.directoryLabel },
                                 status: StudentActivityStatus(rawValue: student.activity_status) ?? .unknown,
                                 alternate: index % 2 == 1)
                         }.buttonStyle(.plain)
                         Divider().padding(.horizontal, 20)
                     }
-                    if !busy && error == nil && students.isEmpty { ContentUnavailableView(selected == .sms ? "No SMS subscribers" : "No matching subscribers", systemImage: "person.2", description: Text(selected == .sms ? "Move a subscriber from WhatsApp. Their identity and classes stay the same." : "Try another name, phone or class.")) }
+                    if !busy && error == nil && students.isEmpty { ContentUnavailableView(selected == .sms ? "No SMS contacts" : "No matching contacts", systemImage: "person.2", description: Text(selected == .sms ? "Move a subscriber from WhatsApp. Their identity and classes stay the same." : "Try another name, phone or class.")) }
                 }
             }.refreshable { await load() }
         }
@@ -66,7 +64,7 @@ struct ClasseraSubscriberWorkspace: View {
         .navigationTitle("Classera").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                NavigationLink { ClasseraActionsView(api: api) } label: { Image(systemName: "ellipsis.circle") }
+                NavigationLink { ClasseraGeneralSettingsView(api: api, whatsappActions: selected == .whatsapp) } label: { Image(systemName: "ellipsis.circle") }
                     .accessibilityLabel("Classera actions")
             }
         }
@@ -132,10 +130,16 @@ struct ClasseraChannelControls: View {
                             HStack { Text(sub.class_name).font(.headline); Spacer(); Text(sub.channels?.selected.title ?? "Unavailable").font(.subheadline).foregroundStyle(.blue) }
                             VStack(spacing: 0) {
                                 detailRow("Subscription", sub.statusLabel)
-                                Divider()
-                                detailRow("AI analysis", sub.aiStateLabel)
+                                if sub.channels?.selected != .sms {
+                                    Divider()
+                                    detailRow("AI analysis", sub.aiStateLabel)
+                                }
                             }.padding(.horizontal, 16).background(StudentPalette.surface, in: RoundedRectangle(cornerRadius: 16))
                             if let state = sub.channels, state.valid {
+                                if state.selected == .sms && (!sub.sms.opted_in || sub.sms.verified_at == nil) {
+                                    Button("Review SMS activation") { choose(.sms, value, sub) }
+                                        .disabled(busy || uncertain || !api.canControl || phase != .active || !sub.can_opt_in)
+                                }
                                 let destination: ClasseraReportChannel = state.selected == .sms ? .whatsapp : .sms
                                 Button { choose(destination, value, sub) } label: {
                                     HStack { Text("Move to \(destination.title)").fontWeight(.semibold); Spacer(); Image(systemName: "arrow.right") }

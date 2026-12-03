@@ -99,6 +99,8 @@ def live(db):
 
 
 def run_pending(db):
+    from orbit_personal_sms import run_pending as run_personal_sms
+    run_personal_sms(db)
     runtime=live(db)
     runtime.transport.reconcile(ManualTransportDB(db))
     for row in db.execute("SELECT request_id FROM orbit_manual_sms WHERE state IN ('unknown','accepted')").fetchall():

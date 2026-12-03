@@ -289,8 +289,8 @@ final class MobileTests: XCTestCase {
         XCTAssertEqual(StudentsDirectory.filtered(snapshot, search: "", filter: .grade, grade: "12", at: instant).map(\.phone), [students[0].phone])
         XCTAssertEqual(StudentsDirectory.grades(in: students), ["10", "12"])
         XCTAssertEqual(StudentsDirectory.filtered(snapshot, search: "", filter: .open, grade: "", at: instant.advanced(by: .seconds(31))).map(\.phone), [students[2].phone])
-        XCTAssertEqual(StudentsDirectory.countLabel(1), "1 student")
-        XCTAssertEqual(StudentsDirectory.countLabel(0), "0 students")
+        XCTAssertEqual(StudentsDirectory.countLabel(1), "1 contact")
+        XCTAssertEqual(StudentsDirectory.countLabel(0), "0 contacts")
     }
 
     func testStudentsLayoutSearchVisibleKeyboardDismissedAndDynamicType() async throws {

@@ -41,7 +41,7 @@ struct OrbitWiFiView: View {
         }
         .disabled(!api.accessAllowed)
         .navigationTitle("WiFi").navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(api.latestReportsContext)|\(active)") {
+        .task(id: "\(api.latestReportsContext)|\(active)|\(api.internetDirectoryRevision)") {
             generation = UUID(); directory = nil; error = nil; busy = false
             if active { await load() }
         }

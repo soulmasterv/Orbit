@@ -109,7 +109,7 @@ import UIKit
             let data = try fixture(active: active)
             MockURLProtocol.handler = { request in XCTAssertEqual(request.httpMethod, "GET"); return (200, data) }
             let window = UIWindow(windowScene: scene); window.frame = scene.coordinateSpace.bounds
-            window.rootViewController = UIHostingController(rootView: NavigationStack { OrbitAllowedCallersView(api: api) }.preferredColorScheme(.dark).environment(\.scenePhase, .active))
+            window.rootViewController = UIHostingController(rootView: NavigationStack { ExternalCallsSettingsView(api: api) }.preferredColorScheme(.dark).environment(\.scenePhase, .active))
             window.makeKeyAndVisible()
             defer { window.isHidden = true; window.rootViewController = nil }
             try? await Task.sleep(for: .milliseconds(1000))

@@ -36,7 +36,7 @@ struct InternetTrackerSnapshot: Decodable {
             recordingExpired || (at.map { now.timeIntervalSince1970 * 1000 - $0 >= 7*86400000 } ?? true)
         }
     }
-    let version: Int; let phone: String; let allowed: Bool; let permissionGranted: Bool
+    let version: Int; let phone: String; let name: String?; let allowed: Bool; let permissionGranted: Bool
     let permissionEditable: Bool; let friendChecksEnabled: Bool; let revision: String
     let policy: String; let audioProvider: String; let lines: [Line]; let pending: Bool
     let history: [Event]; let operation: String?
@@ -48,6 +48,7 @@ struct InternetTrackerChange: Encodable, Identifiable {
     var slot: Int? = nil; var number: String? = nil; var provider: String? = nil
     var enabled: Bool? = nil; var channel: String? = nil; var policy: String? = nil
     var confirmed: Bool? = nil
+    var name: String? = nil
     var id: String { request_id }
     init(action: String, revision: String) {
         request_id = UUID().uuidString.lowercased(); self.action = action; self.revision = revision
@@ -56,6 +57,7 @@ struct InternetTrackerChange: Encodable, Identifiable {
     var valid: Bool {
         guard UUID(uuidString: request_id) != nil, revision.count == 64 else { return false }
         if action == "permission" { return enabled != nil }
+        if action == "name" { return name != nil && name!.count <= 120 && !name!.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) }
         guard [1,2].contains(slot ?? 0) else { return false }
         if action == "delete_line" { return true }
         if action == "line" { return InternetTrackerFormat.landline(number ?? "") != nil && ["vodafone","we"].contains(provider ?? "") }
