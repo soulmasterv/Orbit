@@ -88,6 +88,11 @@ struct AIKeyUsageView: View {
         }.background(Brand.background)
         .navigationTitle("AI Key Usage").navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink { ClasseraGeneralSettingsView(api: api, whatsappActions: false) } label: {
+                    Image(systemName: "ellipsis.circle")
+                }.accessibilityLabel("Classera settings")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
                     .disabled(store.loading || !api.accessAllowed).accessibilityLabel("Refresh AI key usage")

@@ -76,14 +76,14 @@ struct ClasseraGeneralSettingsView: View {
             }
             if busy { ProgressView() }
             if let error { Text(error).foregroundStyle(.orange) }
-            Button("Refresh") { Task { await load() } }.disabled(busy || !active)
+            Button("Refresh") { Task { await load(force: true) } }.disabled(busy || !active)
         }.navigationTitle("Classera settings").navigationBarTitleDisplayMode(.inline)
             .task(id: "\(api.latestReportsContext)|\(active)") {
                 if loadedContext != api.latestReportsContext {
                     settings = nil; operation = nil; operationID = nil; uncertain = false; error = nil
                     loadedContext = api.latestReportsContext
                 }
-                if active { await load() }
+                if active { await load(force: false) }
                 else if !api.accessAllowed { settings = nil; operation = nil; operationID = nil; uncertain = false }
             }
             .confirmationDialog("Change future default?", isPresented: $confirmDefault) {
@@ -95,11 +95,11 @@ struct ClasseraGeneralSettingsView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { Text(operation?.channel == "sms" ? "By confirming, you verify that every listed recipient agreed to SMS and controls this number. Suspended and opted-out subscriptions are skipped. No message is sent now." : "Move the listed delivery channels to WhatsApp. Suspended and opted-out subscriptions are skipped. No message is sent now.") }
     }
-    private func load() async {
+    private func load(force: Bool = false) async {
         guard active, !busy else { return }; busy = true; defer { busy = false }
         let context = api.latestReportsContext
         do {
-            let result = try await api.classeraChannelPolicy()
+            let result = try await api.classeraChannelPolicy(force: force)
             guard active, context == api.latestReportsContext, !Task.isCancelled else { return }
             settings = result; draft = result.default_channel
             if let operationID {

@@ -56,6 +56,8 @@ final class ServerAPI: ObservableObject {
     @Published private(set) var retainsReadSnapshots = false
     @Published private(set) var classeraDirectoryRevision = 0
     @Published private(set) var internetDirectoryRevision = 0
+    @Published private(set) var classeraChannelPolicySnapshot: ClasseraChannelPolicySettings?
+    private(set) var classeraChannelPolicyContext: UUID?
     func invalidateClasseraDirectorySnapshot() {
         if accessAllowed {
             classeraDirectoryRevision += 1
@@ -128,6 +130,7 @@ final class ServerAPI: ObservableObject {
         }
         if !preservingSnapshots {
             preloadContext = nil
+            classeraChannelPolicySnapshot = nil; classeraChannelPolicyContext = nil
             downloadsCache.clear(); waitingCache.clear()
             deliveryHistoryCache.clear(); deliveryStatisticsCache.clear()
         }
@@ -140,11 +143,12 @@ final class ServerAPI: ObservableObject {
         guard preloadContext != context else { return }
         let task = Task { @MainActor in
             async let directory: Void = self.classeraDirectoryStore.refresh(api: self, automatic: true)
+            async let latestReports: Void = self.latestReportsStore.loadIfNeeded(context: context) { try await self.latestClasseraReports() }
             // Do not replace an analytics filter the user has already opened.
             if self.keyUsageStore.snapshot == nil && !self.keyUsageStore.loading {
                 await self.keyUsageStore.load(api: self, days: 7, className: "All", automatic: true)
             }
-            await directory
+            await (directory, latestReports)
             guard self.accessAllowed, self.latestReportsContext == context, !Task.isCancelled else { return }
             self.preloadContext = context
             self.preloadTask = nil
@@ -732,10 +736,12 @@ final class ServerAPI: ObservableObject {
             throw failure
         } catch { throw ClasseraDirectoryFailure.uncertain }
     }
-    func classeraChannelPolicy() async throws -> ClasseraChannelPolicySettings {
+    func classeraChannelPolicy(force: Bool = false) async throws -> ClasseraChannelPolicySettings {
+        if !force, classeraChannelPolicyContext == latestReportsContext, let cached = classeraChannelPolicySnapshot { return cached }
         let data = try await classeraChannelData("/api/classera/channel-policy")
         let value = try JSONDecoder().decode(ClasseraChannelPolicySettings.self, from: data)
         guard value.version == 1, ["whatsapp", "sms"].contains(value.default_channel) else { throw ClasseraDirectoryFailure.uncertain }
+        classeraChannelPolicySnapshot = value; classeraChannelPolicyContext = latestReportsContext
         return value
     }
     func classeraBulkOperation(_ id: String) async throws -> ClasseraChannelBulkOperation {
@@ -766,7 +772,9 @@ final class ServerAPI: ObservableObject {
     }
     func saveClasseraChannelPolicy(_ command: ClasseraChannelPolicyCommand) async throws -> ClasseraChannelPolicySettings {
         let value = try JSONDecoder().decode(ClasseraChannelPolicySettings.self, from: await confirmedClasseraPolicy(command))
-        guard value.default_channel == command.channel else { throw ClasseraDirectoryFailure.uncertain }; return value
+        guard value.default_channel == command.channel else { throw ClasseraDirectoryFailure.uncertain }
+        classeraChannelPolicySnapshot = value; classeraChannelPolicyContext = latestReportsContext
+        return value
     }
     func sendManualSMS(_ phone: String, payload: ManualSMSPayload) async throws -> ManualSMSReceipt {
         guard ClasseraPhone.valid(phone), canControl, !actionBusy, !Task.isCancelled else { throw CancellationError() }
