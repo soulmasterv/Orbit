@@ -54,7 +54,8 @@ struct LatestClasseraReport: Decodable, Identifiable {
     }
 
     var hasObservation: Bool {
-        status == "available" && availability == "last_observed" && source == "log" &&
+        status == "available" && (availability == nil || availability == "last_observed") &&
+        (source == nil || source == "log") &&
         title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 

@@ -36,6 +36,18 @@ class DownloadsTests(unittest.TestCase):
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
 
+    def test_class_roots_are_exposed_as_two_virtual_folders(self):
+        first = Path(self.temp.name) / 'f'; second = Path(self.temp.name) / 'e'
+        first.mkdir(); second.mkdir(); (first / '12F.pdf').write_bytes(b'f'); (second / '12E.pdf').write_bytes(b'e')
+        service = Downloads(str(self.root), class_roots={'12F': str(first), '12E': str(second)})
+        root = service.listing()
+        self.assertEqual([item['name'] for item in root['items']], ['12E', '12F'])
+        twelve_e = next(item for item in root['items'] if item['name'] == '12E')
+        files = service.listing(twelve_e['id'])
+        self.assertEqual([item['name'] for item in files['items']], ['12E.pdf'])
+        data, name = service.read(files['items'][0]['id'])
+        self.assertEqual((data, name), (b'e', '12E.pdf'))
+
     def test_missing_wrong_auth_and_browser_origin(self):
         for headers in [{}, {'Authorization': 'Bearer wrong'}]:
             self.assertEqual(self.client.get('/api/downloads', headers=headers).status_code, 401)

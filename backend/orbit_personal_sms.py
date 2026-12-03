@@ -45,13 +45,13 @@ class PersonalSMS:
         self.db,self.transport,self.production,self.max_segments=db,transport,production,max_segments
         self.day=day or (lambda:datetime.now(ZoneInfo('Africa/Cairo')).date().isoformat())
     def receipt(self,identifier):
-        row=self.db.execute('SELECT id,phone,status,created_at FROM orbit_personal_sms WHERE id=?',(identifier,)).fetchone()
+        row=self.db.execute('SELECT id,phone,status,created_at,body FROM orbit_personal_sms WHERE id=?',(identifier,)).fetchone()
         if not row:raise SMSProblem('message_not_found',404)
-        return dict(zip(['id','phone','status','created_at'],row))
+        return dict(zip(['id','phone','status','created_at','text'],row))
     def listing(self):
-        rows=self.db.execute('SELECT id,phone,status,created_at FROM orbit_personal_sms ORDER BY created_at DESC LIMIT 50').fetchall()
+        rows=self.db.execute('SELECT id,phone,status,created_at,body FROM orbit_personal_sms ORDER BY created_at DESC LIMIT 100').fetchall()
         return {'version':1,'production_enabled':bool(self.production()),'max_segments':self.max_segments,
-                'messages':[dict(zip(['id','phone','status','created_at'],r)) for r in rows]}
+                'messages':[dict(zip(['id','phone','status','created_at','text'],r)) for r in rows]}
     def submit(self,body):
         if not isinstance(body,dict) or set(body)!={'request_id','phone','text','confirmed'}:raise SMSProblem('invalid_request')
         try:

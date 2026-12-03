@@ -57,7 +57,6 @@ struct LatestClasseraReportsSection: View {
                     timestamp("Classera created", report.createdText)
                     timestamp("Log observed", report.observedText)
                     Text(report.timezoneText).font(.caption2).foregroundStyle(.secondary)
-                    Text("From bot logs").font(.caption2).foregroundStyle(.secondary)
                 } else {
                     Text(store.loading ? "Reading logs…" : "No reliable observation to display.")
                         .font(.caption).foregroundStyle(.secondary)

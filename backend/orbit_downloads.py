@@ -29,13 +29,22 @@ def parts_for(value):
 
 
 class Downloads:
-    def __init__(self, root=ROOT):
+    def __init__(self, root=ROOT, class_roots=None):
         self.root = root
+        self.class_roots = class_roots or {}
+
+    def _parts_root(self, parts):
+        if not parts and self.class_roots:
+            return self.root, []
+        if self.class_roots and parts and parts[0] in self.class_roots:
+            return self.class_roots[parts[0]], parts[1:]
+        return self.root, parts
 
     def open(self, parts, folder=False):
         # Every component is opened relative to a pinned directory descriptor.
         # NOFOLLOW prevents symlink swaps from escaping the allowed root.
-        fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        root, parts = self._parts_root(parts)
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             for index, part in enumerate(parts):
                 flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
@@ -54,6 +63,13 @@ class Downloads:
         if cursor is not None and not re.fullmatch(r'[0-9]{1,6}', cursor):
             raise ValueError()
         offset = int(cursor or 0)
+        if not parts and self.class_roots:
+            rows = [dict(id=identifier([name]), name=name, kind='folder', size=0, modified_at=0)
+                    for name in sorted(self.class_roots) if os.path.isdir(self.class_roots[name])]
+            page = rows[offset:offset + 1000]
+            more = offset + len(page) < len(rows)
+            return dict(version=1, items=page, truncated=more,
+                        next_cursor=str(offset + len(page)) if more else None)
         fd = self.open(parts, folder=True)
         rows = []
         try:
@@ -93,7 +109,10 @@ class Downloads:
 
 
 def register(app, owner_token, downloads=None):
-    downloads = downloads or Downloads()
+    downloads = downloads or Downloads(class_roots={
+        '12F': '/home/local/classera/classera-1/downloads',
+        '12E': '/home/local/classera/classera-2/downloads',
+    })
 
     def handle(file_id=None):
         supplied = request.headers.get('Authorization', '')

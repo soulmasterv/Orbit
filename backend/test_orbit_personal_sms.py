@@ -20,6 +20,7 @@ class PersonalSMSTests(unittest.TestCase):
     def test_submission_and_history_do_not_dispatch(self):
         result=self.service.submit(self.body);self.assertEqual(result['status'],'queued')
         self.assertEqual(self.service.listing()['messages'][0]['phone'],'+201000000001')
+        self.assertEqual(self.service.listing()['messages'][0]['text'],'Fixture message')
         self.assertEqual(self.calls,[])
     def test_control_characters_are_rejected_without_queuing(self):
         for text in ['Hello\x00world','Hello\x1bworld','Hello\x7fworld']:

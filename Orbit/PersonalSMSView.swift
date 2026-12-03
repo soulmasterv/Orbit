@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PersonalSMSReceipt: Decodable, Identifiable {
-    let id: String; let phone: String; let status: String; let created_at: Double
+    let id: String; let phone: String; let status: String; let created_at: Double; let text: String?
 }
 struct PersonalSMSOutbox: Decodable {
     let version: Int; let production_enabled: Bool; let max_segments: Int
@@ -30,8 +30,13 @@ struct PersonalSMSView: View {
         OrbitCallerNumber.normalized(phone) != nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.count <= 1000
     }
     var body: some View {
-        Form {
+        List {
             Section {
+                NavigationLink {
+                    PersonalSMSConversationView(api: api, phone: phone, messages: outbox?.messages.filter { $0.phone == phone } ?? [])
+                } label: {
+                    Label("Open conversation", systemImage: "message.fill")
+                }.disabled(OrbitCallerNumber.normalized(phone) == nil)
                 OrbitPhoneNumberField(prompt: "Phone number", text: $phone, canPick: active && !submitting && !locked)
                 TextField("Message", text: $text, axis: .vertical).lineLimit(4...12)
                 Button("Send SMS") {
@@ -47,14 +52,29 @@ struct PersonalSMSView: View {
             if outbox?.production_enabled == false { Text("SMS sending is off").foregroundStyle(.orange) }
             if let error { Text(error).foregroundStyle(.orange) }
             if loading || submitting { ProgressView() }
-            Section("Recent SMS") {
+            Section("Conversations") {
+                ForEach(Array(conversations.enumerated()), id: \.element.phone) { _, conversation in
+                    NavigationLink {
+                        PersonalSMSConversationView(api: api, phone: conversation.phone, messages: conversation.messages)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack { Text(conversation.phone).font(.headline); Spacer(); Text(conversation.messages.last?.status.capitalized ?? "") }
+                            Text(conversation.messages.last?.text ?? "Message").lineLimit(1).foregroundStyle(.secondary)
+                            if let latest = conversation.messages.last { Text(Self.time(latest.created_at)).font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+                if conversations.isEmpty { Text("No conversations yet.").foregroundStyle(.secondary) }
+                Button("Refresh") { Task { await load() } }.disabled(loading || !active)
+            }
+            Section("Recent messages") {
                 ForEach(outbox?.messages ?? []) { message in
                     VStack(alignment: .leading, spacing: 5) {
                         HStack { Text(message.phone); Spacer(); Text(message.status.capitalized) }
+                        Text(message.text ?? "Message")
                         Text(Self.time(message.created_at)).foregroundStyle(.secondary)
                     }
                 }
-                Button("Refresh") { Task { await load() } }.disabled(loading || !active)
             }
         }.navigationTitle("SMS").navigationBarTitleDisplayMode(.inline)
             .task(id: "\(api.latestReportsContext)|\(active)") {
@@ -68,6 +88,10 @@ struct PersonalSMSView: View {
                 Button("Send SMS") { Task { await send(value) } }
                 Button("Cancel", role: .cancel) {}
             } message: { value in Text(value.text) }
+    }
+    private struct Conversation { let phone: String; let messages: [PersonalSMSReceipt] }
+    private var conversations: [Conversation] {
+        Dictionary(grouping: outbox?.messages ?? [], by: \.phone).map { Conversation(phone: $0.key, messages: $0.value.sorted { $0.created_at < $1.created_at }) }.sorted { ($0.messages.last?.created_at ?? 0) > ($1.messages.last?.created_at ?? 0) }
     }
     private func load() async {
         guard active, !loading else { return }; loading = true; defer { loading = false }
@@ -89,9 +113,32 @@ struct PersonalSMSView: View {
             } else { locked = true; self.error = "Sending was not confirmed. Check the phone before sending again." }
         }
     }
-    private static func time(_ value: Double) -> String {
+    fileprivate static func time(_ value: Double) -> String {
         let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "Africa/Cairo"); formatter.dateFormat = "d MMM h:mm a"
         return formatter.string(from: Date(timeIntervalSince1970: value))
+    }
+}
+
+struct PersonalSMSConversationView: View {
+    @ObservedObject var api: ServerAPI
+    let phone: String
+    let messages: [PersonalSMSReceipt]
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .trailing, spacing: 10) {
+                ForEach(messages) { message in
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(message.text ?? "Message")
+                            .padding(.horizontal, 13).padding(.vertical, 9)
+                            .background(Brand.accent.opacity(0.85), in: RoundedRectangle(cornerRadius: 17))
+                            .foregroundStyle(.white)
+                        Text("\(message.status.capitalized) · \(PersonalSMSView.time(message.created_at))")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                if messages.isEmpty { ContentUnavailableView("No messages", systemImage: "message") }
+            }.padding()
+        }.background(Brand.background).navigationTitle(phone).navigationBarTitleDisplayMode(.inline)
     }
 }
