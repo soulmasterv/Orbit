@@ -54,12 +54,12 @@ final class SessionScreenCacheTests: XCTestCase {
     }
     func testPreloadUsesOnlyTwoOwnerReadsAndOpeningScreensReusesThem() async {
         let server = api(); await server.preloadCommonScreens()
-        XCTAssertEqual(MockURLProtocol.requests.count, 2)
+        XCTAssertEqual(MockURLProtocol.requests.count, 3)
         XCTAssertTrue(MockURLProtocol.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer owner-fixture" && $0.value(forHTTPHeaderField: "X-API-Key") == nil })
         await server.classeraDirectoryStore.refresh(api: server, automatic: true)
         await server.keyUsageStore.load(api: server, days: 7, className: "All", automatic: true)
         await server.preloadCommonScreens()
-        XCTAssertEqual(MockURLProtocol.requests.count, 2)
+        XCTAssertEqual(MockURLProtocol.requests.count, 3)
         XCTAssertNotNil(server.keyUsageStore.snapshot)
     }
     func testPreloadDoesNothingWhileLockedOrWithoutOwnerCredentials() async {
@@ -73,7 +73,7 @@ final class SessionScreenCacheTests: XCTestCase {
         await server.preloadCommonScreens()
         XCTAssertEqual(server.keyUsageStore.snapshot?.days, 30)
         XCTAssertEqual(server.keyUsageStore.snapshot?.class_name, "12E")
-        XCTAssertEqual(MockURLProtocol.requests.count, 2, "Only the directory is still missing")
+        XCTAssertEqual(MockURLProtocol.requests.count, 3, "Only the directory and latest report snapshot are still missing")
     }
     func testBriefBackgroundResumeKeepsPreloadedDataButDeniesBackgroundReads() async {
         let server = api(); await server.preloadCommonScreens()
@@ -95,7 +95,7 @@ final class SessionScreenCacheTests: XCTestCase {
         XCTAssertNil(server.downloadsCache.value(for: "root", context: context))
         XCTAssertNotEqual(server.latestReportsContext, context)
         server.setAccessAllowed(true); await server.preloadCommonScreens()
-        XCTAssertEqual(MockURLProtocol.requests.count, 4)
+        XCTAssertEqual(MockURLProtocol.requests.count, 6)
     }
     func testConnectionChangeCannotReusePreloadOrCachedFolder() async throws {
         let server = api(); await server.preloadCommonScreens()
@@ -105,7 +105,7 @@ final class SessionScreenCacheTests: XCTestCase {
         XCTAssertNil(server.keyUsageStore.snapshot)
         XCTAssertNil(server.downloadsCache.value(for: "root", context: context))
         await server.preloadCommonScreens()
-        XCTAssertEqual(MockURLProtocol.requests.count, 4)
+        XCTAssertEqual(MockURLProtocol.requests.count, 6)
         XCTAssertTrue(MockURLProtocol.requests.suffix(2).allSatisfy { $0.url?.host == "different.example" })
     }
     func testUsageFilterReturnUsesMatchingSnapshotAndManualRefreshStillReads() async {
