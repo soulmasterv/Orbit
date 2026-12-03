@@ -21,13 +21,14 @@ final class ClasseraStudentHistoryLayoutTests: XCTestCase {
         return ServerAPI(session: URLSession(configuration: config), defaults: defaults,
                          tokenProvider: { "owner-placeholder" }, authorize: { _ in })
     }
-    private func capture<Content: View>(_ name: String, content: Content) async throws {
+    private func capture<Content: View>(_ name: String, content: Content, ready: (() async -> Void)? = nil) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene); window.frame = scene.coordinateSpace.bounds
         window.rootViewController = UIHostingController(rootView: NavigationStack { content }
             .preferredColorScheme(.dark).environment(\.scenePhase, .active))
         window.makeKeyAndVisible()
         defer { window.isHidden = true; window.rootViewController = nil }
+        if let ready { await ready() }
         try? await Task.sleep(for: .milliseconds(1000)); window.layoutIfNeeded()
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
@@ -74,6 +75,25 @@ final class ClasseraStudentHistoryLayoutTests: XCTestCase {
         }
         let api = api()
         try await capture("classera-subscriptions-paused-optedout-dark", content: ClasseraStudentEditor(api: api, phone: "201000000001"))
+    }
+    func testSMSUsesSharedSubscriberDetailsWithoutWhatsAppWindowReads() async throws {
+        let data = Data("""
+        {"phone":"201000000001","profile_name":"SMS student","activity_status":"allowed","signup_session":null,
+        "revision":"\(String(repeating: "a", count: 64))","subscriptions":[
+        {"class_name":"12F","name":"SMS student","status":"active","ai_enabled":1}]}
+        """.utf8)
+        let requested = expectation(description: "SMS subscriber loaded")
+        MockURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.url?.path, "/api/classera-students/201000000001")
+            requested.fulfill()
+            return (200, data)
+        }
+        let api = api()
+        try await capture("classera-sms-shared-subscriber-details", content: ClasseraStudentEditor(api: api, phone: "201000000001", channel: .sms), ready: {
+            await self.fulfillment(of: [requested], timeout: 15)
+        })
+        XCTAssertFalse(MockURLProtocol.requests.contains { $0.url?.path.hasSuffix("/messaging") == true })
     }
     func testOneClassLimitAndAdministratorOverrideLayouts() async throws {
         for multiple in [false, true] {

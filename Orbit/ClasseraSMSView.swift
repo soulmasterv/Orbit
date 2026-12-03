@@ -79,6 +79,10 @@ struct ManualSMSPayload: Encodable {
 struct ManualSMSReceipt: Decodable { let request_id: String; let status: String }
 
 struct ClasseraManualSMSView: View {
+    init(api: ServerAPI, phone: String, initialKind: String = "text") {
+        self.api = api; self.phone = phone
+        _kind = State(initialValue: initialKind)
+    }
     @ObservedObject var api: ServerAPI
     let phone: String
     @State private var options: ManualSMSOptions?

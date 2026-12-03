@@ -193,8 +193,9 @@ struct ClasseraStudentsView: View {
 struct ClasseraStudentEditor: View {
     @ObservedObject var api: ServerAPI
     let phone: String
-    init(api: ServerAPI, phone: String) {
-        self.api = api; self.phone = phone
+    let channel: ClasseraReportChannel
+    init(api: ServerAPI, phone: String, channel: ClasseraReportChannel = .whatsapp) {
+        self.api = api; self.phone = phone; self.channel = channel
         let cached = api.accessAllowed ? api.classeraDirectoryStore.students.first { $0.phone == phone } : nil
         _student = State(initialValue: cached)
         _rows = State(initialValue: cached?.subscriptions ?? [])
@@ -248,8 +249,6 @@ struct ClasseraStudentEditor: View {
                 Button { Task { await reload() } } label: {
                     Label("Reload from server", systemImage: "arrow.clockwise")
                 }.disabled(busy || !api.accessAllowed)
-                Text("Classera subscriptions only. The school assistant database has separate data and controls.")
-                    .font(.caption).foregroundStyle(StudentPalette.secondary)
             }.padding(16).scrollTargetLayout()
         }.modifier(StudentAppearance())
         .scrollPosition(id: scrollAnchor, anchor: .top)
@@ -264,8 +263,6 @@ struct ClasseraStudentEditor: View {
                             .accessibilityIdentifier("classera.editName")
                         if let nameError { Text(nameError).foregroundStyle(.yellow) }
                     }
-                    Text("Saves the name immediately after device authorization. Other subscription changes stay in your draft. No WhatsApp message is sent.")
-                        .font(.caption).foregroundStyle(.secondary)
                 }.scrollContentBackground(.hidden).modifier(StudentAppearance())
                     .navigationTitle("Edit name").navigationBarTitleDisplayMode(.inline)
                     .interactiveDismissDisabled(busy)
@@ -337,10 +334,10 @@ struct ClasseraStudentEditor: View {
                 Spacer()
                 StudentStatusPill(status: student?.activityStatus ?? .unknown)
             }
-            Divider()
-
-            Divider()
-            windowStatus
+            if channel == .whatsapp {
+                Divider()
+                windowStatus
+            }
         }
     }
     private var windowStatus: some View {
@@ -350,10 +347,6 @@ struct ClasseraStudentEditor: View {
     }
     private var subscriptionsSection: some View {
         detailGroup("Subscriptions") {
-            Text("Each change saves immediately after device authorization. No message is sent.")
-                .font(.caption).foregroundStyle(StudentPalette.secondary)
-            Text("Students can resume pauses. Only an administrator can lift a suspension.")
-                .font(.caption).foregroundStyle(StudentPalette.secondary)
             if let policy = student?.subscriptionPolicy, policy.isValid, policy.enforced {
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -421,24 +414,28 @@ struct ClasseraStudentEditor: View {
                 NavigationLink { ClasseraMonitoringView(api: api) } label: {
                     Label("Waiting list and invitation preview", systemImage: "person.badge.clock")
                 }
-                Text("Class-wide sending remains disabled until the approved template is verified.")
-                    .font(.caption2).foregroundStyle(StudentPalette.secondary)
             }
         }
     }
     private var messagingSection: some View {
         detailGroup("Messaging") {
             NavigationLink { ClasseraChannelControls(api: api, phone: phone, onSave: { _ in api.invalidateClasseraDirectorySnapshot() }) } label: {
-                detailAction("Delivery channel", icon: "arrow.left.arrow.right")
+                detailAction(channel == .sms ? "Move to WhatsApp" : "Move to SMS", icon: "arrow.left.arrow.right")
             }
+            if channel == .sms {
             NavigationLink { ClasseraManualSMSView(api: api, phone: phone) } label: {
-                detailAction("Send SMS", icon: "message")
-            }
-            NavigationLink { ClasseraPlainTextView(api: api, phone: phone) } label: {
-                detailAction("Send plain-text message", icon: "text.bubble")
+                detailAction("Send message", icon: "message")
             }.disabled(!loaded || busy || student?.activityStatus != .allowed)
-            Text("Available only while the verified WhatsApp 24-hour window is open.")
-                .font(.caption2).foregroundStyle(StudentPalette.secondary)
+            NavigationLink { ClasseraManualSMSView(api: api, phone: phone, initialKind: "report") } label: {
+                detailAction("Send daily report", icon: "paperplane")
+            }.disabled(!loaded || busy || student?.activityStatus != .allowed)
+            NavigationLink { ClasseraSMSDetailView(api: api, phone: phone) } label: {
+                detailAction("Delivery history", icon: "doc.text")
+            }.disabled(!loaded || busy)
+            } else {
+            NavigationLink { ClasseraPlainTextView(api: api, phone: phone) } label: {
+                detailAction("Send message", icon: "text.bubble")
+            }.disabled(!loaded || busy || student?.activityStatus != .allowed)
             Divider()
             NavigationLink { ClasseraMonitoringView(api: api, initialTab: 1, initialSearch: phone) } label: {
                 detailAction("Delivery history", icon: "doc.text")
@@ -452,19 +449,12 @@ struct ClasseraStudentEditor: View {
                 .disabled(!loaded || busy || student?.activityStatus != .allowed || !api.canControl ||
                           !rows.contains { $0.editable && $0.status == "active" })
                 .accessibilityIdentifier("classera.student.sendReport")
-            Text("One person only. Can resend a delivered report. Confirmation and device authorization are required.")
-                .font(.caption2).foregroundStyle(StudentPalette.secondary)
-            Button("Refresh report availability") { Task { await api.refreshAll() } }
-                .font(.caption).disabled(busy || api.loading || api.servicesLoading)
+            }
         }
     }
     private var managementSection: some View {
         detailGroup("Management") {
             if let student {
-                if student.activityStatus == .suspended || student.activityStatus == .blocked {
-                    Text("Only an administrator can lift this suspension. Changing AI preferences does not lift it.")
-                        .font(.caption).foregroundStyle(StudentPalette.secondary)
-                }
                 ForEach(managementActions(student.activityStatus)) { action in
                     Button(role: action == .remove ? .destructive : nil) { pendingAction = action } label: {
                         HStack {
@@ -477,8 +467,6 @@ struct ClasseraStudentEditor: View {
                     }.disabled(!loaded || busy || !api.accessAllowed || student.activityStatus == .unknown)
                     if action != .remove { Divider() }
                 }
-                Text("Suspend pauses replies and daily reports until Resume. Subscriptions stay saved. Messages already sent to WhatsApp cannot be recalled.")
-                    .font(.caption2).foregroundStyle(StudentPalette.secondary)
             } else {
                 Text("Load student details to manage access.").foregroundStyle(StudentPalette.secondary)
             }
@@ -511,7 +499,7 @@ struct ClasseraStudentEditor: View {
             student = result; rows = result.subscriptions; loaded = true; message = nil
             detailFreshness.record(context: api.latestReportsContext)
             busy = false
-            await windowStore.refresh(api: api, phone: phone)
+            if channel == .whatsapp { await windowStore.refresh(api: api, phone: phone) }
         } catch { if epoch == generation && !ServerAPI.isRefreshCancellation(error) { message = error.localizedDescription } }
     }
     private func saveName() async {
