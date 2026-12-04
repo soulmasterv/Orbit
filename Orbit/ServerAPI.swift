@@ -700,11 +700,16 @@ final class ServerAPI: ObservableObject {
     func classeraChannelDirectory() async throws -> ClasseraSMSDirectory {
         let data: Data
         do { data = try await classeraChannelData("/api/classera/sms/subscribers/channels") }
-        catch let failure as HTTPFailure where [404,405,422].contains(failure.status) {
+        catch let failure as HTTPFailure where [404,405,410,422,501].contains(failure.status) {
             return try await classeraSMSDirectory()
         }
         let value = try JSONDecoder().decode(ClasseraSMSDirectory.self, from: data)
-        guard value.version == 1, value.exclusive_channels == true,
+        guard value.version == 1 else { throw ClasseraDirectoryFailure.uncertain }
+        // Older servers may answer the newer path with the legacy directory shape.
+        // Keep the read-only list usable; channel mutations still require the
+        // explicit atomic channel fields and will remain unavailable in the UI.
+        if value.exclusive_channels == nil { return value }
+        guard value.exclusive_channels == true,
               value.students.allSatisfy({ $0.subscriptions.allSatisfy { $0.channels?.valid == true } }) else { throw ClasseraDirectoryFailure.uncertain }
         return value
     }

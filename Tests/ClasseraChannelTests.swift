@@ -102,6 +102,14 @@ import UIKit
         XCTAssertNil(value.exclusive_channels); XCTAssertNil(value.students.first?.subscriptions.first?.channels)
         XCTAssertTrue(MockURLProtocol.requests.allSatisfy { $0.httpMethod == "GET" })
     }
+    func testLegacyShapeOnNewPathRemainsReadable() async throws {
+        let response = try data(["version":1,"production_approved":false,"classes":[["id":"12F","class_name":"12F"]],"students":[object(legacy:true)]])
+        MockURLProtocol.handler = { request in
+            XCTAssertTrue(request.url!.path.hasSuffix("/channels")); return (200,response)
+        }
+        let value = try await api().classeraChannelDirectory()
+        XCTAssertNil(value.exclusive_channels); XCTAssertNil(value.students.first?.subscriptions.first?.channels)
+    }
     func testNativeTabsAndExclusiveSwitchLayoutsNeverWrite() async throws {
         var sms = object("sms",reviewed:true); sms["phone"] = "201000000002"; sms["name"] = "SMS sample student"
         let detail = try data(object()); let smsDetail = try data(sms)
