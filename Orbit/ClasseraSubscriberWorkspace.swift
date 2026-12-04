@@ -64,7 +64,7 @@ struct ClasseraSubscriberWorkspace: View {
         .navigationTitle("Classera").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                NavigationLink { ClasseraGeneralSettingsView(api: api, whatsappActions: selected == .whatsapp) } label: { Image(systemName: "ellipsis.circle") }
+                NavigationLink { ClasseraGeneralSettingsView(api: api, whatsappActions: selected == .whatsapp) } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Classera actions")
             }
         }
@@ -88,7 +88,19 @@ struct ClasseraSubscriberWorkspace: View {
         guard active, !busy else { return }; let epoch = generation; busy = true
         defer { if epoch == generation { busy = false } }
         do { let result = try await api.classeraChannelDirectory(); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; saved = [:]; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision; onSnapshotLoaded?() }
-        catch { guard epoch == generation, active, !Task.isCancelled else { return }; self.error = "Subscribers could not be loaded. Check the Orbit connection and retry." }
+        catch {
+            guard epoch == generation, active, !Task.isCancelled else { return }
+            if let failure = error as? HTTPFailure {
+                switch failure.status {
+                case 401, 403: self.error = "Authentication failed. Check the Orbit connection in Settings."
+                case 404, 501: self.error = "The subscriber service is not available on this server yet."
+                case 503: self.error = "The subscriber service is temporarily unavailable."
+                default: self.error = "Subscribers could not be loaded. Retry."
+                }
+            } else {
+                self.error = "Subscribers could not be loaded. Check the Orbit connection and retry."
+            }
+        }
     }
 }
 
