@@ -64,12 +64,17 @@ class Downloads:
             raise ValueError()
         offset = int(cursor or 0)
         if not parts and self.class_roots:
+            # Keep configured classes visible even when one has no directory yet.
             rows = [dict(id=identifier([name]), name=name, kind='folder', size=0, modified_at=0)
-                    for name in sorted(self.class_roots) if os.path.isdir(self.class_roots[name])]
+                    for name in sorted(self.class_roots)]
             page = rows[offset:offset + 1000]
             more = offset + len(page) < len(rows)
             return dict(version=1, items=page, truncated=more,
                         next_cursor=str(offset + len(page)) if more else None)
+        if parts and parts[0] in self.class_roots:
+            root, _ = self._parts_root(parts)
+            if not os.path.isdir(root):
+                return dict(version=1, items=[], truncated=False, next_cursor=None)
         fd = self.open(parts, folder=True)
         rows = []
         try:

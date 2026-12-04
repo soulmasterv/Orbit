@@ -48,6 +48,13 @@ class DownloadsTests(unittest.TestCase):
         data, name = service.read(files['items'][0]['id'])
         self.assertEqual((data, name), (b'e', '12E.pdf'))
 
+    def test_missing_class_root_still_opens_as_empty_folder(self):
+        first = Path(self.temp.name) / 'f'; first.mkdir()
+        service = Downloads(str(self.root), class_roots={'12F': str(first), '12E': str(self.temp.name + '/missing')})
+        root = service.listing()
+        twelve_e = next(item for item in root['items'] if item['name'] == '12E')
+        self.assertEqual(service.listing(twelve_e['id'])['items'], [])
+
     def test_missing_wrong_auth_and_browser_origin(self):
         for headers in [{}, {'Authorization': 'Bearer wrong'}]:
             self.assertEqual(self.client.get('/api/downloads', headers=headers).status_code, 401)
