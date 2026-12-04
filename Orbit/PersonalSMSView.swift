@@ -97,7 +97,19 @@ struct PersonalSMSView: View {
         guard active, !loading else { return }; loading = true; defer { loading = false }
         let original = api.latestReportsContext
         do { let value = try await api.personalSMSOutbox(); guard active, original == api.latestReportsContext, !Task.isCancelled else { return }; outbox = value; error = nil }
-        catch { guard active else { return }; self.error = "SMS could not be refreshed." }
+        catch {
+            guard active else { return }
+            if let failure = error as? HTTPFailure {
+                switch failure.status {
+                case 401, 403: self.error = "SMS authentication failed. Check the Orbit connection in Settings."
+                case 404, 501: self.error = "Personal SMS is not available on this server yet."
+                case 503: self.error = "Personal SMS is temporarily unavailable."
+                default: self.error = "SMS could not be refreshed. Retry."
+                }
+            } else {
+                self.error = "SMS could not be refreshed. Check the Orbit connection and retry."
+            }
+        }
     }
     private func send(_ value: PersonalSMSPayload) async {
         guard canSend else { return }; submitting = true; pending = nil; defer { submitting = false }

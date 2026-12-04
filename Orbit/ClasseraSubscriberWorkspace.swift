@@ -63,9 +63,10 @@ struct ClasseraSubscriberWorkspace: View {
         .modifier(StudentAppearance())
         .navigationTitle("Classera").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                NavigationLink { ClasseraGeneralSettingsView(api: api, whatsappActions: selected == .whatsapp) } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Classera actions")
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink { ClasseraGeneralSettingsView(api: api, whatsappActions: selected == .whatsapp) } label: {
+                    Image(systemName: "slider.horizontal.3")
+                }.accessibilityLabel("Classera settings")
             }
         }
         .onAppear { if !appeared { selected = initialChannel; appeared = true } }
