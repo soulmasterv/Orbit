@@ -69,9 +69,6 @@ struct StudentsView: View {
                 } label: { Image(systemName: "slider.horizontal.3").frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel("AI settings and tools")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                RefreshIndicator(loading: store.loading) { Task { if refreshEnabled { await store.refresh() } } }
-            }
         }
         .onAppear { store.claimVisibility(refreshOwner); visible = true }
         .onDisappear { visible = false; store.suspend(owner: refreshOwner, preserveVerification: api.accessAllowed || api.retainsReadSnapshots) }
