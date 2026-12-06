@@ -214,7 +214,16 @@ struct ClasseraChannelControls: View {
                     }
                 }
                 if busy { ProgressView(value == nil ? "Loading subscriber…" : "Moving subscriber…") }
-                if let error { Text(error).foregroundStyle(.orange); Button("Refresh") { Task { await load() } }.disabled(busy) }
+                if let error {
+                    Text(error).foregroundStyle(.orange)
+                    if value == nil && error == "No Classera subscriptions yet." {
+                        NavigationLink { ClasseraStudentEditor(api: api, phone: phone) } label: {
+                            HStack { Text("Add a class subscription").foregroundStyle(.blue); Spacer(); Image(systemName: "chevron.right").font(.caption) }
+                                .padding(18).background(StudentPalette.surface, in: RoundedRectangle(cornerRadius: 16))
+                        }.buttonStyle(.plain)
+                    }
+                    Button("Refresh") { Task { await load() } }.disabled(busy)
+                }
             }.padding(.horizontal, 22).padding(.bottom, 28)
         }
         .modifier(StudentAppearance())
@@ -250,7 +259,17 @@ struct ClasseraChannelControls: View {
         guard active, !busy else { return }; let epoch = generation; busy = true
         defer { if epoch == generation { busy = false } }
         do { let result = try await api.classeraChannelStudent(phone); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; uncertain = false; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision; onSave(result) }
-        catch { guard epoch == generation, active, !Task.isCancelled else { return }; self.error = "Channels could not be refreshed. Try again." }
+        catch {
+            guard epoch == generation, active, !Task.isCancelled else { return }
+            if let http = error as? HTTPFailure, http.status == 404 {
+                // A newly added contact has a directory profile but no class
+                // subscription yet. Treat that as an empty state, not a failed
+                // channel refresh.
+                self.error = "No Classera subscriptions yet."
+            } else {
+                self.error = "Channels could not be refreshed. Try again."
+            }
+        }
     }
     private func save(_ change: ClasseraChannelChange) async {
         guard active, phase == .active, !busy, !uncertain, change.valid else { return }; let epoch = generation; busy = true; writing = true
