@@ -9,6 +9,11 @@ struct StudentsView: View {
     @State private var search = ""
     private let embedded: Bool
     @State private var refreshOwner = UUID()
+    @State private var showingAddContact = false
+    @State private var newPhone = ""
+    @State private var newName = ""
+    @State private var addingContact = false
+    @State private var addError: String?
     @Environment(\.orbitNavigation) private var navigation
     @State private var localAnchor: String?
     private var scrollAnchor: Binding<String?> {
@@ -69,6 +74,35 @@ struct StudentsView: View {
                 } label: { Image(systemName: "slider.horizontal.3").frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel("AI settings and tools")
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    newPhone = ""; newName = ""; addError = nil; showingAddContact = true
+                } label: {
+                    Image(systemName: "plus").frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel("Add contact")
+                .disabled(!api.accessAllowed || addingContact)
+            }
+        }
+        .sheet(isPresented: $showingAddContact) {
+            NavigationStack {
+                Form {
+                    Section("New contact") {
+                        TextField("Name", text: $newName)
+                        OrbitPhoneNumberField(prompt: "Phone — 01xxxxxxxxx", text: $newPhone, canPick: api.accessAllowed && !addingContact)
+                    }
+                    if let addError { Section { Text(addError).foregroundStyle(.orange) } }
+                }
+                .navigationTitle("Add contact")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showingAddContact = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(addingContact ? "Adding…" : "Add") { Task { await addContact() } }
+                            .disabled(addingContact || newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ClasseraPhone.normalized(newPhone) == nil)
+                    }
+                }
+            }
+            .presentationDetents([.medium])
         }
         .onAppear { store.claimVisibility(refreshOwner); visible = true }
         .onDisappear { visible = false; store.suspend(owner: refreshOwner, preserveVerification: api.accessAllowed || api.retainsReadSnapshots) }
@@ -82,6 +116,20 @@ struct StudentsView: View {
             }
         }
         .refreshable { if refreshEnabled { await store.refresh() } }
+    }
+
+    @MainActor
+    private func addContact() async {
+        guard !addingContact, let phone = ClasseraPhone.normalized(newPhone), api.accessAllowed else { return }
+        addingContact = true; addError = nil
+        defer { addingContact = false }
+        do {
+            _ = try await api.createClasseraProfile(phone: phone, name: newName.trimmingCharacters(in: .whitespacesAndNewlines))
+            showingAddContact = false
+            await store.refresh()
+        } catch {
+            addError = error.localizedDescription
+        }
     }
 
     private var directoryHeader: some View {

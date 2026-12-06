@@ -823,11 +823,15 @@ final class ServerAPI: ObservableObject {
     func setClasseraChannel(_ phone: String, change: ClasseraChannelChange) async throws -> ClasseraSMSStudent {
         guard ClasseraPhone.valid(phone), change.valid, canControl, !actionBusy else { throw CancellationError() }
         let context = latestReportsContext, epoch = studentsAccessGeneration, endpoint = activeBaseURL
-        actionBusy = true; defer { actionBusy = false }
+        // Authorisation presents Face ID/confirmation and owns the action lock while
+        // it is on screen. Taking actionBusy before entering it makes canControl
+        // false during the hand-off and leaves the channel row spinning forever.
         try await authorizeConfirmed("Switch this class report’s delivery channel. Class membership stays unchanged.")
         // Channel preference changes are authenticated Orbit operations; they do
         // not require the separate JARVIS phone session to be foreground.
         guard accessAllowed, context == latestReportsContext, epoch == studentsAccessGeneration, endpoint == activeBaseURL else { throw CancellationError() }
+        guard !actionBusy else { throw CancellationError() }
+        actionBusy = true; defer { actionBusy = false }
         let data = try await classeraChannelData("/api/classera/sms/subscribers/" + phone + "/channels", method: "POST", body: JSONEncoder().encode(change))
         let value = try JSONDecoder().decode(ClasseraSMSStudent.self, from: data)
         guard value.phone == phone, let saved = value.subscriptions.first(where: { $0.class_name == change.class_name }), saved.channels?.valid == true, saved.channels?.selected == change.channel else { throw ClasseraDirectoryFailure.uncertain }
