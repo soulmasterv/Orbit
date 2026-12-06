@@ -112,6 +112,18 @@ def register(app,protect,linked,production):
     from sms_directory import DirectoryProblem
     def service():return ChannelPolicy(Channels(linked(),production))
     service().migrate()
+    def directory_route(phone=None):
+        try:
+            channels = service().channels
+            if request.method == 'GET':
+                return channels.listing() if phone is None else channels.detail(phone)
+            if phone is None or not request.is_json or request.content_length is None or request.content_length > 8192:
+                raise ChannelProblem('invalid_request')
+            return channels.update(phone, request.get_json(silent=True))
+        except ChannelProblem as error:
+            raise DirectoryProblem(error.code, error.status) from None
+    app.add_url_rule('/api/classera/sms/subscribers/channels', 'classera_sms_channels', protect(directory_route), methods=['GET'])
+    app.add_url_rule('/api/classera/sms/subscribers/<phone>/channels', 'classera_sms_channel_detail', protect(directory_route), methods=['GET', 'POST'])
     def route():
         try:
             if request.method=='GET':return service().settings()
