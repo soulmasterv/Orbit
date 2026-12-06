@@ -118,7 +118,11 @@ struct ClasseraSubscriberWorkspace: View {
         }.buttonStyle(.plain).accessibilityAddTraits(selected == channel ? .isSelected : [])
     }
     private func load() async {
-        guard active, !busy else { return }; let epoch = generation; busy = true
+        guard active, !busy else { return }
+        // Navigation/task identity can be reevaluated several times while the
+        // detail view settles. Do not turn that into a GET tight loop.
+        if let loadedAt, Date().timeIntervalSince(loadedAt) < 2 { return }
+        let epoch = generation; busy = true
         defer { if epoch == generation { busy = false } }
         do { let result = try await api.classeraChannelDirectory(); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; saved = [:]; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision; onSnapshotLoaded?() }
         catch {
@@ -269,10 +273,14 @@ struct ClasseraChannelControls: View {
             } else {
                 self.error = "Channels could not be refreshed. Try again."
             }
+            loadedAt = Date()
         }
     }
     private func save(_ change: ClasseraChannelChange) async {
-        guard active, phase == .active, !busy, !uncertain, change.valid else { return }; let epoch = generation; busy = true; writing = true
+        guard active, phase == .active, !busy, !uncertain else { return }
+        guard change.valid else { error = "The server did not return a valid channel revision. Refresh before moving this subscriber."; return }
+        guard api.canControl else { error = "Orbit is not authorized for this action. Refresh the dashboard, then try again."; return }
+        let epoch = generation; busy = true; writing = true
         defer { if epoch == generation { busy = false; pending = nil; writing = false } }
         do { let result = try await api.setClasseraChannel(phone, change: change); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; onSave(result); error = nil; loadedAt = Date() }
         catch { guard epoch == generation, active, !Task.isCancelled else { return }; uncertain = true; self.error = "The switch was not confirmed. Refresh before trying again. No automatic retry will be made." }
