@@ -271,7 +271,7 @@ struct ClasseraChannelControls: View {
     private func load() async {
         guard active, !busy else { return }; let epoch = generation; busy = true
         defer { if epoch == generation { busy = false } }
-        do { let result = try await api.classeraChannelStudent(phone); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; uncertain = false; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision; onSave(result) }
+        do { let result = try await api.classeraChannelStudent(phone); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; uncertain = false; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision }
         catch {
             guard epoch == generation, active, !Task.isCancelled else { return }
             if let http = error as? HTTPFailure, http.status == 404 {
