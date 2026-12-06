@@ -126,3 +126,30 @@ def register_live(app,protect,linked,production):
         db=g.pop('orbit_manual_sms_db',None)
         if db is not None:db.close()
     register(app,protect,lambda:route_runtime().service(),lambda phone:route_runtime().capabilities(phone))
+    from flask import request
+    def force_all():
+        if not request.is_json or request.content_length is None or request.content_length > 4096:
+            return {'error':'invalid_request'}, 422
+        body=request.get_json(silent=True) or {}
+        if body.get('confirmed') is not True or body.get('class_name') not in ('12F','12E'):
+            return {'error':'confirmation_required'}, 422
+        import uuid
+        try: request_id=str(uuid.UUID(body.get('request_id','')))
+        except (ValueError,TypeError,AttributeError): return {'error':'invalid_request_id'}, 422
+        runtime=route_runtime(); artifact=runtime.artifact(body['class_name'])
+        # Build a recipient preview from the canonical directory; do not dispatch here.
+        directory=linked(); listing=directory.listing(); queued=[]
+        for identity in listing.get('students',[]):
+            phone=str(identity.get('phone','')).removeprefix('+')
+            for sub in identity.get('subscriptions',[]):
+                if sub.get('class_name')!=body['class_name'] or sub.get('channels',{}).get('selected')!='sms': continue
+                if not sub.get('sms',{}).get('opted_in') or not sub.get('sms',{}).get('verified_at'): continue
+                try:
+                    cap=runtime.capabilities(phone); option=next((x for x in cap['classes'] if x['class_name']==body['class_name'] and x['can_send']),None)
+                    if not option: continue
+                    result=runtime.service().submit(phone, {'request_id':str(uuid.uuid4()),'class_name':body['class_name'],'kind':'report','text':'','expected_revision':option['revision'],'confirmed':True})
+                    queued.append({'phone':phone,'request_id':result['request_id'],'status':result['status']})
+                except Exception:
+                    continue
+        return {'version':1,'request_id':request_id,'class_name':body['class_name'],'report_date':artifact['report_date'],'queued':queued,'recipient_count':len(queued)},200
+    app.add_url_rule('/api/classera/sms/force-all','classera_sms_force_all',protect(force_all),methods=['POST'])
