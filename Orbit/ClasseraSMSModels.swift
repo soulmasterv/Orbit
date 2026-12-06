@@ -5,6 +5,21 @@ struct ClasseraSMSDirectory: Decodable {
     let version: Int; let production_approved: Bool; let students: [ClasseraSMSStudent]; let classes: [ClassItem]
     let exclusive_channels: Bool?
 }
+
+struct ClasseraSMSForceReceipt: Decodable {
+    let version: Int
+    let request_id: String
+    let class_name: String
+    let report_date: String
+    let recipient_count: Int
+    let queued: [Queued]
+    struct Queued: Decodable, Identifiable {
+        let phone: String
+        let request_id: String
+        let status: String
+        var id: String { request_id }
+    }
+}
 struct ClasseraSMSStudent: Decodable, Identifiable {
     struct Subscription: Decodable, Identifiable {
         struct Preference: Decodable {

@@ -169,9 +169,6 @@ struct ClasseraChannelControls: View {
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         caption("Controls")
-                        if value.subscriptions.contains(where: { $0.channels?.selected == .sms }) {
-                            NavigationLink { ClasseraManualSMSView(api: api, phone: phone) } label: { navigationRow("Send SMS") }.buttonStyle(.plain)
-                        }
                         NavigationLink { ClasseraStudentEditor(api: api, phone: phone) } label: { navigationRow("Manage subscriber") }.buttonStyle(.plain)
                     }
                 }

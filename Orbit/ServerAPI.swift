@@ -794,6 +794,21 @@ final class ServerAPI: ObservableObject {
         guard result.request_id == payload.request_id else { throw ClasseraDirectoryFailure.uncertain }
         return result
     }
+    func forceClasseraSMS(className: String) async throws -> ClasseraSMSForceReceipt {
+        guard canControl, !actionBusy, ["12F", "12E"].contains(className) else { throw CancellationError() }
+        actionBusy = true; defer { actionBusy = false }
+        let context = latestReportsContext, epoch = studentsAccessGeneration
+        try await authorizeConfirmed("Force-send today's (className) report to verified SMS subscribers.")
+        try await DeviceAuthorization.waitForCallForeground(isForeground: phonePilotIsForeground, mayContinue: {
+            self.accessAllowed && context == self.latestReportsContext && epoch == self.studentsAccessGeneration && !Task.isCancelled
+        })
+        struct Payload: Encodable { let confirmed: Bool; let class_name: String; let request_id: String }
+        let id = UUID().uuidString.lowercased()
+        let data = try await classeraChannelData("/api/classera/sms/force-all", method: "POST", body: JSONEncoder().encode(Payload(confirmed: true, class_name: className, request_id: id)))
+        let result = try JSONDecoder().decode(ClasseraSMSForceReceipt.self, from: data)
+        guard result.request_id == id, result.class_name == className else { throw ClasseraDirectoryFailure.uncertain }
+        return result
+    }
     func classeraChannelStudent(_ phone: String) async throws -> ClasseraSMSStudent {
         guard ClasseraPhone.valid(phone) else { throw CancellationError() }
         let data: Data

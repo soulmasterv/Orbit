@@ -155,7 +155,9 @@ struct ClasseraManualSMSView: View {
         do {
             let result = try await api.sendManualSMS(phone, payload: payload)
             guard active else { return }
-            locked = true; status = result.status == "queued" ? "Queued" : result.status.capitalized; error = nil
+            let normalized = result.status.lowercased()
+            locked = !["failed", "rejected"].contains(normalized)
+            status = normalized == "queued" ? "Queued" : normalized.capitalized; error = nil
         } catch {
             guard active else { return }
             if error is CancellationError { return }
@@ -163,6 +165,7 @@ struct ClasseraManualSMSView: View {
                 self.error = failure.status == 503 ? "SMS sending is unavailable." : "SMS was rejected. Refresh before trying again."
                 return
             }
+            // An uncertain result is deliberately locked to prevent a duplicate.
             locked = true; self.error = "Sending could not be confirmed. Check history before starting another message."
         }
     }
