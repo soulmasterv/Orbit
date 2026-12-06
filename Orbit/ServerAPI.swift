@@ -825,9 +825,8 @@ final class ServerAPI: ObservableObject {
         let context = latestReportsContext, epoch = studentsAccessGeneration, endpoint = activeBaseURL
         actionBusy = true; defer { actionBusy = false }
         try await authorizeConfirmed("Switch this class report’s delivery channel. Class membership stays unchanged.")
-        try await DeviceAuthorization.waitForCallForeground(isForeground: phonePilotIsForeground, mayContinue: {
-            self.accessAllowed && context == self.latestReportsContext && epoch == self.studentsAccessGeneration && endpoint == self.activeBaseURL && !Task.isCancelled
-        })
+        // Channel preference changes are authenticated Orbit operations; they do
+        // not require the separate JARVIS phone session to be foreground.
         guard accessAllowed, context == latestReportsContext, epoch == studentsAccessGeneration, endpoint == activeBaseURL else { throw CancellationError() }
         let data = try await classeraChannelData("/api/classera/sms/subscribers/" + phone + "/channels", method: "POST", body: JSONEncoder().encode(change))
         let value = try JSONDecoder().decode(ClasseraSMSStudent.self, from: data)

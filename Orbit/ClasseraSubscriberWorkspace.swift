@@ -16,6 +16,11 @@ struct ClasseraSubscriberWorkspace: View {
     @State private var loadedContext: UUID?
     @State private var loadedRevision = -1
     @State private var loadedAt: Date?
+    @State private var add = false
+    @State private var newPhone = ""
+    @State private var newName = ""
+    @State private var creating = false
+    @State private var createdPhone: String?
     private var active: Bool { api.accessAllowed && phase != .background }
     private var identities: [ClasseraSMSStudent] { (value?.students ?? []).map { saved[$0.phone] ?? $0 } }
     private func subscriptions(_ student: ClasseraSMSStudent, channel: ClasseraReportChannel) -> [ClasseraSMSStudent.Subscription] {
@@ -68,6 +73,33 @@ struct ClasseraSubscriberWorkspace: View {
                     Image(systemName: "slider.horizontal.3")
                 }.accessibilityLabel("Classera settings")
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { newPhone = ""; newName = ""; error = nil; add = true } label: {
+                    Image(systemName: "plus").font(.headline)
+                }.accessibilityLabel("Add Classera subscriber").disabled(!api.accessAllowed || !api.canControl)
+            }
+        }
+        .sheet(isPresented: $add) {
+            NavigationStack {
+                Form {
+                    Section("Student") {
+                        OrbitPhoneNumberField(prompt: "Phone — 01xxxxxxxxx", text: $newPhone, canPick: api.accessAllowed && !creating)
+                        TextField("Name", text: $newName).textContentType(.name)
+                    }
+                    if creating { ProgressView("Adding profile…") }
+                    if let error { Text(error).foregroundStyle(.orange) }
+                }.modifier(StudentAppearance()).navigationTitle("Add subscriber")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { add = false }.disabled(creating) }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Add") { Task { await createProfile() } }
+                                .disabled(creating || newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ClasseraPhone.normalized(newPhone) == nil)
+                        }
+                    }.interactiveDismissDisabled(creating)
+            }
+        }
+        .navigationDestination(isPresented: Binding(get: { createdPhone != nil }, set: { if !$0 { createdPhone = nil } })) {
+            if let createdPhone { ClasseraStudentEditor(api: api, phone: createdPhone) }
         }
         .onAppear { if !appeared { selected = initialChannel; appeared = true } }
         .task(id: "\(api.latestReportsContext)|\(active)|\(api.classeraDirectoryRevision)") {
@@ -102,6 +134,15 @@ struct ClasseraSubscriberWorkspace: View {
                 self.error = "Subscribers could not be loaded. Check the Orbit connection and retry."
             }
         }
+    }
+    private func createProfile() async {
+        guard !creating, let phone = ClasseraPhone.normalized(newPhone), api.accessAllowed, api.canControl else { return }
+        creating = true; defer { creating = false }
+        do {
+            _ = try await api.createClasseraProfile(phone: phone, name: newName.trimmingCharacters(in: .whitespacesAndNewlines))
+            add = false; createdPhone = phone
+            await load()
+        } catch { self.error = "The subscriber could not be added. Check the phone and try again." }
     }
 }
 
