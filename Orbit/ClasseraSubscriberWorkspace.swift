@@ -234,13 +234,22 @@ struct ClasseraChannelControls: View {
         .navigationTitle("Subscriber").navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .confirmationDialog("Move report delivery?", isPresented: Binding(get: { pending != nil }, set: { if !$0 && !busy { pending = nil } }), titleVisibility: .visible) {
-            if let pending { Button("Move to \(pending.channel.title)") { Task { await save(pending) } } }
+            if let pending {
+                Button("Move to \(pending.channel.title)") {
+                    // Capture the immutable change before SwiftUI dismisses the
+                    // dialog; do not let the binding teardown erase the action.
+                    let change = pending
+                    self.pending = nil
+                    Task { await save(change) }
+                }
+            }
             Button("Cancel", role: .cancel) { pending = nil }
         } message: {
             if let pending { Text("\(pending.class_name) · \(phone)\nReports will use \(pending.channel.title) only. Class membership and AI preference stay unchanged.\(pending.channel == .sms ? "\nBy confirming, you confirm the recipient agreed to SMS and controls this number. This records a fresh consent review. Production SMS remains off until separately approved." : "")") }
         }
         .task(id: "\(api.latestReportsContext)|\(active)|\(api.classeraDirectoryRevision)") {
-            generation = UUID(); busy = false; pending = nil
+            // A lifecycle refresh must never reset an in-flight move.
+            if !busy { generation = UUID(); pending = nil }
             if writing { writing = false; uncertain = true; error = "Refresh to verify the last move before trying again." }
             if loadedContext != api.latestReportsContext || (!api.accessAllowed && !api.retainsReadSnapshots) {
                 value = nil; uncertain = false; error = nil; loadedAt = nil; loadedContext = api.latestReportsContext
