@@ -107,7 +107,7 @@ struct ClasseraSubscriberWorkspace: View {
             if loadedContext != api.latestReportsContext || (!api.accessAllowed && !api.retainsReadSnapshots) {
                 value = nil; saved = [:]; error = nil; search = ""; loadedAt = nil; loadedContext = api.latestReportsContext
             }
-            if active && (value == nil || loadedRevision != api.classeraDirectoryRevision || Date().timeIntervalSince(loadedAt ?? .distantPast) > 120) { await load() }
+            if active && (value == nil || loadedRevision != api.classeraDirectoryRevision || Date().timeIntervalSince(loadedAt ?? .distantPast) > 120) { await load(automatic: true) }
         }
     }
     private func channelTab(_ channel: ClasseraReportChannel) -> some View {
@@ -117,11 +117,11 @@ struct ClasseraSubscriberWorkspace: View {
                 .overlay(alignment: .bottom) { if selected == channel { Rectangle().fill(Color.blue).frame(height: 2) } }
         }.buttonStyle(.plain).accessibilityAddTraits(selected == channel ? .isSelected : [])
     }
-    private func load() async {
+    private func load(automatic: Bool = false) async {
         guard active, !busy else { return }
         // Navigation/task identity can be reevaluated several times while the
         // detail view settles. Do not turn that into a GET tight loop.
-        if let loadedAt, Date().timeIntervalSince(loadedAt) < 2 { return }
+        if automatic, let loadedAt, Date().timeIntervalSince(loadedAt) < 2 { return }
         let epoch = generation; busy = true
         defer { if epoch == generation { busy = false } }
         do { let result = try await api.classeraChannelDirectory(); guard epoch == generation, active, !Task.isCancelled else { return }; value = result; saved = [:]; error = nil; loadedAt = Date(); loadedRevision = api.classeraDirectoryRevision; onSnapshotLoaded?() }
