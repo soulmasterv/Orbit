@@ -830,7 +830,11 @@ final class ServerAPI: ObservableObject {
         // Channel preference changes are authenticated Orbit operations; they do
         // not require the separate JARVIS phone session to be foreground.
         guard accessAllowed, context == latestReportsContext, epoch == studentsAccessGeneration, endpoint == activeBaseURL else { throw CancellationError() }
-        guard !actionBusy else { throw CancellationError() }
+        // The confirmation callback can briefly overlap another read/action
+        // state update. The local channel row already serializes this mutation;
+        // rejecting here silently drops the POST and leaves users believing the
+        // move was attempted. Keep the request idempotent and let the server's
+        // revision check reject a genuinely stale change.
         actionBusy = true; defer { actionBusy = false }
         let data = try await classeraChannelData("/api/classera/sms/subscribers/" + phone + "/channels", method: "POST", body: JSONEncoder().encode(change))
         let value = try JSONDecoder().decode(ClasseraSMSStudent.self, from: data)
