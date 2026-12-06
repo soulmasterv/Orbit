@@ -151,6 +151,6 @@ struct ClasseraGeneralSettingsView: View {
         guard editable else { return }; busy = true; defer { busy = false }
         do { forceResult = try await api.forceClasseraSMS(className: forceClass); error = nil }
         catch let failure as HTTPFailure where failure.status == 409 { error = "Today's report is not available yet." }
-        catch { error = "Force-send could not be confirmed. Check delivery history before trying again." }
+        catch { self.error = "Force-send could not be confirmed. Check delivery history before trying again." }
     }
 }
