@@ -11,15 +11,7 @@ struct LatestClasseraReportsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Latest Classera Reports").font(.headline)
-                Spacer()
-                Button { Task { await refresh() } } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .disabled(store.loading || !api.accessAllowed || phase != .active)
-                .accessibilityLabel("Refresh Classera report observations")
-            }
+            Text("Latest Classera Reports").font(.headline)
             if store.loading {
                 ProgressView("Reading report observations…").font(.caption)
             } else if let message = store.state.message {
@@ -38,7 +30,6 @@ struct LatestClasseraReportsSection: View {
             }
             await store.loadIfNeeded(context: api.latestReportsContext) { try await api.latestClasseraReports() }
         }
-        .onDisappear { store.clear(preserveSnapshot: true) }
     }
 
     private func refresh() async {
