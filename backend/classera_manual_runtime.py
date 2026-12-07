@@ -53,10 +53,9 @@ class Runtime:
         if not eligible: raise ManualProblem('recipient_ineligible',409)
         if payload['kind'] == 'report':
             artifact = self.artifact(payload['class_name'])
-            # The existing report validator rechecks class/date, current PDF hash,
-            # consent, cutoff, preference and exam restrictions at dispatch.
             self.check_report(phone,artifact)
             body = sms_body(artifact,sub.get('ai_enabled') in (True,1),self.cfg['max_segments'],self.transport.segments)
+            day = artifact['report_date']
         else: body = payload['text'].strip()
         if self.transport.segments(body)[2] > self.cfg['max_segments']:
             raise ManualProblem('message_too_long')
@@ -94,7 +93,7 @@ class Runtime:
     def service(self):
         def dispatch(db,phone,klass,day,body,reason,validate,manual_kind):
             def checked():
-                if day != self.clock().date().isoformat() or not validate(): return False
+                if (manual_kind != 'report' and day != self.clock().date().isoformat()) or not validate(): return False
                 if manual_kind == 'report':
                     try:self.check_report(phone.removeprefix('+'),self.artifact(klass))
                     except Exception:return False
