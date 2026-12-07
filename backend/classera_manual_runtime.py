@@ -75,7 +75,7 @@ class Runtime:
         if (not sub or sub.get('status') != 'active' or identity.get('activity_status') != 'allowed'
             or identity.get('signup_session') is not None or sub.get('channels',{}).get('selected') != 'sms'
             or not sub.get('sms',{}).get('opted_in') or not sub.get('sms',{}).get('verified_at')
-            or not self.allowed(phone) or not self.exam_allowed(artifact['class_name'])):
+            or not self.allowed(phone) or not self.exam_allowed(artifact['class_name'],artifact.get('report'))):
             raise ManualProblem('report_ineligible',409)
         try:
             public_link(artifact['class_name'],artifact['report_date'],artifact['filename'])
