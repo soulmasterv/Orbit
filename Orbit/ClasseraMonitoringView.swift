@@ -185,6 +185,7 @@ struct ClasseraMonitoringView: View {
                                 Text(ClasseraDeliveryState.title(row.status)).font(.caption).foregroundStyle(color(row.status))
                             }
                             Text(row.phone).font(.subheadline).monospacedDigit()
+                            Text(row.channel ?? "WhatsApp").font(.caption.weight(.medium)).foregroundStyle(StudentPalette.accent)
                             Text("\(row.class_id) · \(row.displayReportDate ?? "Report date not recorded")").font(.caption).foregroundStyle(.secondary)
                             Text(row.report).font(.caption).foregroundStyle(.secondary)
                             if row.dateFromTitle { Text("Date from report title").font(.caption2).foregroundStyle(.secondary) }
@@ -508,6 +509,7 @@ struct ClasseraDeliveryDetail: View {
                 LabeledContent("Report date", value: record.displayReportDate ?? "Not recorded")
                 if record.dateFromTitle { Text("Date from report title; the original record is unchanged.").font(.caption).foregroundStyle(.secondary) }
                 LabeledContent("Template", value: record.template ?? "Not recorded")
+                LabeledContent("Channel", value: record.channel ?? "WhatsApp")
                 LabeledContent("Message ID", value: record.message_id ?? "Not recorded").textSelection(.enabled)
                 LabeledContent("Status", value: ClasseraDeliveryState.title(record.status))
                 LabeledContent("Attempt recorded", value: ClasseraDeliveryClock.label(record.created_at))
