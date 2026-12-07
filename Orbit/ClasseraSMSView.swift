@@ -189,7 +189,7 @@ struct ClasseraManualSMSView: View {
                 // into a generic stale-recipient message.
                 locked = false; activeRequestID = nil
                 let reason = failure.detail ?? "conflict"
-                self.error = "SMS was rejected by the server (\(reason)). Refresh status before trying again."
+                self.error = "SMS was rejected by the server (\(reason)). Pull down to refresh before trying again."
                 return
             }
             if let failure = error as? ClasseraDirectoryFailure, failure == .conflict {
