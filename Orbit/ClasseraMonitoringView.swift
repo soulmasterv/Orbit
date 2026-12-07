@@ -69,11 +69,6 @@ struct ClasseraMonitoringView: View {
                     Label("Report settings", systemImage: "slider.horizontal.3")
                 }.accessibilityLabel("Classera report settings")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(store.loading || store.mutationBusy || !api.accessAllowed)
-                    .accessibilityLabel("Refresh Classera monitoring")
-            }
         }
         .task(id: requestKey) {
             guard phase == .active && api.accessAllowed else { store.clear(preserveReadSnapshots: api.accessAllowed || api.retainsReadSnapshots); return }
