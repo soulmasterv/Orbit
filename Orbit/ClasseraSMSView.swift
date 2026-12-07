@@ -161,7 +161,15 @@ struct ClasseraManualSMSView: View {
         } catch {
             guard active else { return }
             if error is CancellationError { return }
-            if let failure = error as? HTTPFailure, [400,401,403,404,409,422,503].contains(failure.status) {
+            if let failure = error as? ClasseraDirectoryFailure, failure == .conflict {
+                // HTTP 409 is a confirmed server rejection: the manual endpoint
+                // rejects stale/ineligible requests before inserting them into
+                // the durable queue. Do not label this as an uncertain send.
+                locked = false
+                self.error = "SMS was rejected because the recipient status changed or is no longer eligible. Refresh status before trying again."
+                return
+            }
+            if let failure = error as? HTTPFailure, [400,401,403,404,422,503].contains(failure.status) {
                 self.error = failure.status == 503 ? "SMS sending is unavailable." : "SMS was rejected. Refresh before trying again."
                 return
             }
