@@ -69,7 +69,7 @@ struct ClasseraSubscriberWorkspace: View {
         .navigationTitle("Classera").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                NavigationLink { ClasseraMonitoringView(api: api, initialTab: 1) } label: {
+                NavigationLink { ContactsDeliveryHistoryView(api: api) } label: {
                     Image(systemName: "chart.bar.doc.horizontal")
                 }.accessibilityLabel("Delivery history and statistics")
             }
