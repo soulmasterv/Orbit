@@ -29,6 +29,11 @@ struct LatestClasseraReportsSection: View {
                 store.clear(preserveSnapshot: api.accessAllowed || api.retainsReadSnapshots); return
             }
             await store.loadIfNeeded(context: api.latestReportsContext) { try await api.latestClasseraReports() }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                guard phase == .active && api.accessAllowed else { return }
+                await store.load(context: api.latestReportsContext) { try await api.latestClasseraReports() }
+            }
         }
     }
 
