@@ -10,7 +10,7 @@ from classera_manual_sms import ManualProblem,migrate
 class ManualRuntimeTests(unittest.TestCase):
     def setUp(self):
         self.db=sqlite3.connect(':memory:');self.db.row_factory=sqlite3.Row;migrate(self.db)
-        self.db.execute('CREATE TABLE orbit_report_channel_artifacts(class_name,report_date,forced,created_at,pdf_hash)')
+        self.db.execute('CREATE TABLE orbit_report_channel_artifacts(class_name,report_date,forced,created_at,pdf_hash,filename)')
         self.record={'identity_revision':'revision','activity_status':'allowed','signup_session':None,'subscriptions':[
             {'class_name':'12F','status':'active','channels':{'selected':'sms'},'sms':{'opted_in':True,'verified_at':123},'ai_enabled':0}]}
         channels=SimpleNamespace(detail=lambda phone:copy.deepcopy(self.record),production=lambda:True)
@@ -30,8 +30,14 @@ class ManualRuntimeTests(unittest.TestCase):
         self.assertFalse(self.runtime.validate('201000000001','12F',revision))
     def test_report_change_invalidates_queued_revision(self):
         revision,_,_=self.runtime.state('201000000001','12F')
-        self.db.execute("INSERT INTO orbit_report_channel_artifacts VALUES('12F','2026-12-02',0,123,'changed')")
+        self.db.execute("INSERT INTO orbit_report_channel_artifacts VALUES('12F','2026-12-02',0,123,'changed','2_12.pdf')")
         self.assertFalse(self.runtime.validate('201000000001','12F',revision))
+    def test_artifact_selects_newest_non_forced_report_even_when_not_from_today(self):
+        self.db.execute("INSERT INTO orbit_report_channel_artifacts VALUES('12F','2026-11-30',0,100,'older','30_11_26.pdf')")
+        self.db.execute("INSERT INTO orbit_report_channel_artifacts VALUES('12F','2026-12-01',0,200,'newest','1_12_26.pdf')")
+        self.db.execute("INSERT INTO orbit_report_channel_artifacts VALUES('12F','2026-12-02',1,300,'forced','2_12_26.pdf')")
+        self.assertEqual(self.runtime.artifact('12F')['pdf_hash'],'newest')
+
     def test_missing_consent_and_wrong_channel_fail_closed(self):
         self.record['subscriptions'][0]['sms']['opted_in']=False
         self.assertFalse(self.runtime.state('201000000001','12F')[1])
