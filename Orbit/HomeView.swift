@@ -96,7 +96,6 @@ struct HomeView: View {
             }.padding(16).scrollTargetLayout()
         }.background(Brand.background).navigationTitle("Orbit").navigationBarTitleDisplayMode(.inline)
         .scrollPosition(id: scrollAnchor, anchor: .top)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { RefreshIndicator(loading: api.loading || api.servicesLoading || latestReports.loading) { Task { await refreshHome() } } } }
         .task { await api.ensureServicesFresh() }.refreshable { await refreshHome() }
     }
     private func refreshHome() async {

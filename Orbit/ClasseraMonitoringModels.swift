@@ -79,6 +79,7 @@ struct ClasseraDeliveryRecord: Decodable, Identifiable {
     let student: String?
     let template: String?
     let message_id: String?
+    let channel: String?
     let status: String
     let created_at: Int?
     let updated_at: Int

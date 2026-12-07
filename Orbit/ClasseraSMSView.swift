@@ -30,7 +30,7 @@ struct ClasseraSMSDetailView: View {
                 history("Delivery events", rows: value.events ?? [])
             }
             if busy && value == nil { ProgressView("Loading subscriber…") }
-            if let error { Text(error).foregroundStyle(.orange); Button("Refresh") { Task { await load() } }.disabled(busy) }
+            if let error { Text(error + " Pull down to retry.").foregroundStyle(.orange) }
         }
         .navigationTitle("SMS history").navigationBarTitleDisplayMode(.inline)
         .disabled(!api.accessAllowed)
@@ -95,6 +95,7 @@ struct ClasseraManualSMSView: View {
     @State private var locked = false
     @State private var pending: ManualSMSPayload?
     @State private var loadedContext: UUID?
+    @State private var activeRequestID: String?
     @Environment(\.scenePhase) private var phase
     private var active: Bool { api.accessAllowed && phase == .active }
     private var selected: ManualSMSOptions.ClassOption? {
@@ -120,7 +121,6 @@ struct ClasseraManualSMSView: View {
             if busy { ProgressView() }
             if let status { Text(status) }
             if let error { Text(error).foregroundStyle(.orange) }
-            Button("Refresh status") { Task { await load() } }.disabled(busy || !active)
             if let options {
                 Section("Manual SMS history") {
                     ForEach(options.history) { row in
@@ -139,6 +139,14 @@ struct ClasseraManualSMSView: View {
                 }
                 if active { await load() } else { pending = nil }
             }
+            .task(id: "sms-status-\(locked)-\(active)") {
+                guard active, locked else { return }
+                while !Task.isCancelled && active && locked {
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                    await load()
+                }
+            }
+            .refreshable { await load() }
             .confirmationDialog("Send SMS to \(phone)?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { payload in
                 Button("Send SMS") { Task { await send(payload) } }
                 Button("Cancel", role: .cancel) { pending = nil }
@@ -147,7 +155,19 @@ struct ClasseraManualSMSView: View {
     private func load() async {
         guard active, !busy else { return }; busy = true; defer { busy = false }
         let context = api.latestReportsContext
-        do { let result = try await api.manualSMSOptions(phone); guard active, context == api.latestReportsContext, !Task.isCancelled else { return }; options = result; if !result.classes.contains(where: { $0.class_name == klass }), let first = result.classes.first { klass = first.class_name }; error = nil }
+        do {
+            let result = try await api.manualSMSOptions(phone)
+            guard active, context == api.latestReportsContext, !Task.isCancelled else { return }
+            options = result
+            if !result.classes.contains(where: { $0.class_name == klass }), let first = result.classes.first { klass = first.class_name }
+            if let requestID = activeRequestID, let latest = result.history.first(where: { $0.request_id == requestID }) {
+                let state = latest.status.lowercased()
+                locked = ["queued", "unknown", "accepted", "reserved", "sending"].contains(state)
+                status = state.capitalized
+                if !locked { activeRequestID = nil }
+            }
+            error = nil
+        }
         catch { guard active, !ServerAPI.isRefreshCancellation(error) else { return }; self.error = "SMS controls could not load." }
     }
     private func send(_ payload: ManualSMSPayload) async {
@@ -156,8 +176,10 @@ struct ClasseraManualSMSView: View {
             let result = try await api.sendManualSMS(phone, payload: payload)
             guard active else { return }
             let normalized = result.status.lowercased()
-            locked = !["failed", "rejected"].contains(normalized)
+            activeRequestID = result.request_id
+            locked = !["failed", "rejected", "sent", "delivered"].contains(normalized)
             status = normalized == "queued" ? "Queued" : normalized.capitalized; error = nil
+            await load()
         } catch {
             guard active else { return }
             if error is CancellationError { return }
@@ -165,13 +187,13 @@ struct ClasseraManualSMSView: View {
                 // A manual-SMS 409 is a confirmed rejection. Show the API's
                 // machine-readable reason instead of collapsing every case
                 // into a generic stale-recipient message.
-                locked = false
+                locked = false; activeRequestID = nil
                 let reason = failure.detail ?? "conflict"
-                self.error = "SMS was rejected by the server (\(reason)). Refresh status before trying again."
+                self.error = "SMS was rejected by the server (\(reason)). Pull down to refresh before trying again."
                 return
             }
             if let failure = error as? ClasseraDirectoryFailure, failure == .conflict {
-                locked = false
+                locked = false; activeRequestID = nil
                 self.error = "SMS was rejected because the recipient status changed or is no longer eligible. Refresh status before trying again."
                 return
             }

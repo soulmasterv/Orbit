@@ -49,7 +49,7 @@ struct ClasseraSubscriberWorkspace: View {
                         }
                         if selected == .sms, value?.production_approved == false { Text("SMS sending is off pending approval.").font(.caption).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading) }
                         if busy && value == nil { ProgressView("Loading contacts…") }
-                        if let error { Text(error).foregroundStyle(.orange); Button("Retry") { Task { await load() } }.disabled(busy) }
+                        if let error { Text(error + " Pull down to retry.").foregroundStyle(.orange) }
                     }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8)
                     ForEach(Array(students.enumerated()), id: \.element.id) { index, student in
                         NavigationLink { ClasseraStudentEditor(api: api, phone: student.phone, channel: selected) } label: {
@@ -68,6 +68,11 @@ struct ClasseraSubscriberWorkspace: View {
         .modifier(StudentAppearance())
         .navigationTitle("Classera").navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink { ContactsDeliveryHistoryView(api: api) } label: {
+                    Image(systemName: "chart.bar.doc.horizontal")
+                }.accessibilityLabel("Delivery history and statistics")
+            }
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink { ClasseraGeneralSettingsView(api: api, whatsappActions: selected == .whatsapp) } label: {
                     Image(systemName: "slider.horizontal.3")
