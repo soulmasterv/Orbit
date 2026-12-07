@@ -693,7 +693,16 @@ final class ServerAPI: ObservableObject {
             throw ClasseraDirectoryFailure.uncertain
         }
         guard let response = result.1 as? HTTPURLResponse else { throw ClasseraDirectoryFailure.uncertain }
-        if response.statusCode == 409 { throw ClasseraDirectoryFailure.conflict }
+        if response.statusCode == 409 {
+            // Preserve the manual-SMS API's machine-readable rejection code.
+            // Other Classera endpoints retain their existing conflict behavior.
+            if method == "POST", path.hasSuffix("/manual") {
+                struct ErrorBody: Decodable { let error: String? }
+                let detail = (try? JSONDecoder().decode(ErrorBody.self, from: result.0))?.error
+                throw HTTPFailure(status: 409, detail: detail)
+            }
+            throw ClasseraDirectoryFailure.conflict
+        }
         guard response.statusCode == 200 else { throw HTTPFailure(status: response.statusCode) }
         return result.0
     }
@@ -1342,7 +1351,14 @@ extension ServerAPI {
     }
 }
 
-struct HTTPFailure: Error { let status: Int }
+struct HTTPFailure: Error {
+    let status: Int
+    let detail: String?
+    init(status: Int, detail: String? = nil) {
+        self.status = status
+        self.detail = detail
+    }
+}
 enum APIError: LocalizedError {
     case message(String)
     var errorDescription: String? { if case .message(let text) = self { return text }; return nil }
