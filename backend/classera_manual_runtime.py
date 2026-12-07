@@ -41,8 +41,8 @@ class Runtime:
         except Exception: return False
 
     def artifact(self,klass):
-        row = self.db.execute('SELECT * FROM orbit_report_channel_artifacts WHERE class_name=? AND report_date=? AND forced=0 ORDER BY created_at DESC LIMIT 1',
-            (klass,self.clock().date().isoformat())).fetchone()
+        row = self.db.execute('SELECT * FROM orbit_report_channel_artifacts WHERE class_name=? AND forced=0 ORDER BY created_at DESC LIMIT 1',
+            (klass,)).fetchone()
         if row is None: raise ManualProblem('report_unavailable',409)
         return dict(row)
 
@@ -63,10 +63,33 @@ class Runtime:
         return body,day
 
     def check_report(self,phone,artifact):
-        from classera_channel_delivery import runtime
-        from fallback_worker import preference
-        if not runtime().eligible_sms(phone,artifact,self.cfg,self.allowed,self.exam_allowed,self.db,preference):
+        # Manual owner-requested reports use the newest published, non-forced
+        # artifact, not the scheduled worker's same-day cutoff. Recheck that it
+        # is still newest and that recipient/file safety gates hold.
+        from classera_channel_delivery import runtime,SHARED,public_link
+        current = self.artifact(artifact['class_name'])
+        if any(current.get(key) != artifact.get(key) for key in ('report_date','filename','pdf_hash')):
+            raise ManualProblem('report_changed',409)
+        live = runtime()
+        identity = live.channels.detail(phone)
+        sub = next((s for s in identity['subscriptions'] if s['class_name'] == artifact['class_name']), None)
+        if (not sub or sub.get('status') != 'active' or identity.get('activity_status') != 'allowed'
+            or identity.get('signup_session') is not None or sub.get('channels',{}).get('selected') != 'sms'
+            or not sub.get('sms',{}).get('opted_in') or not sub.get('sms',{}).get('verified_at')
+            or not self.allowed(phone) or not self.exam_allowed(artifact['class_name'])):
             raise ManualProblem('report_ineligible',409)
+        try:
+            public_link(artifact['class_name'],artifact['report_date'],artifact['filename'])
+            folder = {'12F':'classera-1','12E':'classera-2'}[artifact['class_name']]
+            root = (SHARED.parent/folder/'downloads').resolve()
+            path = (root/artifact['filename']).resolve()
+            if not path.is_relative_to(root) or not path.is_file():
+                raise ValueError('missing_report')
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest != artifact['pdf_hash']:
+                raise ValueError('changed_report')
+        except (KeyError,ValueError,OSError):
+            raise ManualProblem('report_unavailable',409) from None
 
     def service(self):
         def dispatch(db,phone,klass,day,body,reason,validate,manual_kind):
