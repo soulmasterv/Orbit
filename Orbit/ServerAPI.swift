@@ -676,6 +676,12 @@ final class ServerAPI: ObservableObject {
         guard value.version == 1 else { throw ClasseraDirectoryFailure.uncertain }
         return value
     }
+    func classeraSMSHistory() async throws -> ClasseraSMSHistoryResponse {
+        let data = try await classeraChannelData("/api/classera/sms")
+        let value = try JSONDecoder().decode(ClasseraSMSHistoryResponse.self, from: data)
+        guard value.version == 1 else { throw ClasseraDirectoryFailure.uncertain }
+        return value
+    }
     private func classeraChannelData(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
         guard accessAllowed, !previewMode, !Task.isCancelled else { throw CancellationError() }
         let context = latestReportsContext, epoch = studentsAccessGeneration
