@@ -16,6 +16,7 @@ struct ContactsDeliveryHistoryView: View {
     @Environment(\.scenePhase) private var phase
     @State private var directory: ClasseraSMSDirectory?
     @State private var whatsapp: ClasseraHistoryResponse?
+    @State private var smsHistory: ClasseraSMSHistoryResponse?
     @State private var channel = "all"
     @State private var status = "all"
     @State private var search = ""
@@ -29,17 +30,26 @@ struct ContactsDeliveryHistoryView: View {
                 status: record.status, occurredAt: record.created_at.map(Double.init),
                 detail: record.report)
         }
-        for student in directory?.students ?? [] {
-            for (index, item) in (student.delivery_history ?? []).enumerated() {
-                let action = item["action"]?.text ?? item["status"]?.text ?? "Recorded"
-                let className = item["class_id"]?.text ?? item["class_name"]?.text ?? "Class not recorded"
-                let stamp = item["at"]?.timestamp ?? item["created_at"]?.timestamp
-                let detail = item["report"]?.text ?? item["report_date"]?.text ?? item["evidence"]?.text ?? "SMS delivery activity"
-                result.append(ContactsDeliveryRow(id: "sms-\(student.phone)-\(index)", channel: "SMS",
-                    phone: student.phone, name: student.name.isEmpty ? student.phone : student.name,
-                    className: className, status: action.replacingOccurrences(of: "_", with: " "),
-                    occurredAt: stamp, detail: detail))
-            }
+        let names = Dictionary((directory?.students ?? []).map { ($0.phone, $0.name) }, uniquingKeysWith: { first, _ in first })
+        for (index, item) in (smsHistory?.delivery_history ?? []).enumerated() {
+            let phone = item["phone"]?.text ?? "Unknown phone"
+            let source = item["source"]?.text ?? "scheduled"
+            let kind = item["kind"]?.text
+            let sourceLabel = source == "manual" ? "Manual \(kind ?? "SMS")" :
+                source == "personal" ? "Personal SMS" : "Scheduled"
+            let className = item["class_id"]?.text ?? "Class not recorded"
+            let reportDate = item["report_date"]?.text
+            let segments = item["segments"]?.text
+            let encoding = item["encoding"]?.text
+            let reason = item["reason"]?.text?.replacingOccurrences(of: "_", with: " ")
+            let metadata = [sourceLabel, reportDate, segments.map { "\($0) segment(s)" }, encoding, reason]
+                .compactMap { $0 }.joined(separator: " · ")
+            result.append(ContactsDeliveryRow(
+                id: "sms-\(item["id"]?.text ?? String(index))", channel: "SMS",
+                phone: phone, name: names[phone].flatMap { $0.isEmpty ? nil : $0 } ?? phone,
+                className: className, status: item["status"]?.text ?? "unknown",
+                occurredAt: item["created_at"]?.timestamp ?? item["updated_at"]?.timestamp,
+                detail: metadata.isEmpty ? "SMS delivery activity" : metadata))
         }
         return result.filter { row in
             (channel == "all" || row.channel.lowercased() == channel) &&
@@ -63,6 +73,7 @@ struct ContactsDeliveryHistoryView: View {
                     Text("Failed").tag("failed")
                     Text("Queued").tag("queued")
                     Text("Accepted").tag("accepted")
+                    Text("Submitted").tag("submitted")
                     Text("Unknown").tag("unknown")
                 }
                 TextField("Search name, phone, class or report", text: $search)
@@ -111,10 +122,12 @@ struct ContactsDeliveryHistoryView: View {
         do {
             async let contacts = api.classeraChannelDirectory()
             async let reports = api.classeraDeliveryHistory(["limit": "100", "sort": "updated", "direction": "desc"])
-            let (contactValue, reportValue) = try await (contacts, reports)
+            async let sms = api.classeraSMSHistory()
+            let (contactValue, reportValue, smsValue) = try await (contacts, reports, sms)
             guard api.accessAllowed && phase == .active && !Task.isCancelled else { return }
             directory = contactValue
             whatsapp = reportValue
+            smsHistory = smsValue
             error = nil
         } catch {
             guard api.accessAllowed && phase == .active && !Task.isCancelled else { return }

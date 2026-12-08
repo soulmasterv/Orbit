@@ -6,6 +6,11 @@ struct ClasseraSMSDirectory: Decodable {
     let exclusive_channels: Bool?
 }
 
+struct ClasseraSMSHistoryResponse: ClasseraVersioned {
+    let version: Int
+    let delivery_history: [[String: ClasseraSMSField]]
+}
+
 struct ClasseraSMSForceReceipt: Decodable {
     let version: Int
     let request_id: String
