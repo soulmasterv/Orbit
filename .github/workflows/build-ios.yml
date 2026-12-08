@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, build/diaa-library-management]
+    branches: [main, build/diaa-library-management, fix/unified-sms-delivery-history]
 
 permissions:
   contents: read
