@@ -9,7 +9,7 @@ struct ClasseraExamBreakState: Decodable {
     let global_paused: Bool
     let classes: [String: ClassState]
 
-    var canResumeAll: Bool { global_paused || classes.values.contains { $0.effective_paused } }
+    var canResumeAll: Bool { global_paused }
 }
 
 struct ClasseraExamBreakChange {
