@@ -144,7 +144,7 @@ public final class SmsManagerActivity extends Activity {
                     for(int k=0;k<keys.length;k++) {
                         if(k>0) csv.append(',');
                         String value=row.optString(keys[k],"");
-                        csv.append('"').append(value.replace(""","""")).append('"');
+                        csv.append('"').append(value.replace("\"","\"\"")).append('"');
                     }
                     csv.append("\r\n");
                 }
