@@ -48,12 +48,41 @@ jobs:
           (cd build/dex && "$BT/aapt" add ../Orbit-Phone-unsigned.apk classes.dex)
           "$BT/zipalign" -f -p 4 build/Orbit-Phone-unsigned.apk build/Orbit-Phone-aligned.apk
           mv build/Orbit-Phone-aligned.apk build/Orbit-Phone-unsigned.apk
-          keytool -genkeypair -v -keystore build/orbit-debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          "$BT/apksigner" sign --ks build/orbit-debug.keystore --ks-pass pass:android --key-pass pass:android --out build/Orbit-Phone-debug.apk build/Orbit-Phone-unsigned.apk
-          "$BT/apksigner" verify --verbose build/Orbit-Phone-debug.apk
-      - name: Upload installable debug APK
+      - name: Restore permanent Orbit release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "ANDROID_KEYSTORE_BASE64 is not configured"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/orbit-signing"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
+          chmod 600 "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
+          test -s "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
+      - name: Sign and verify release APK
+        working-directory: android-companion
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "ANDROID_KEYSTORE_PASSWORD is not configured"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "ANDROID_KEY_ALIAS is not configured"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "ANDROID_KEY_PASSWORD is not configured"; exit 1; }
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" sign \
+            --ks "$RUNNER_TEMP/orbit-signing/orbit-release.p12" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out build/Orbit-Phone-release.apk \
+            build/Orbit-Phone-unsigned.apk
+          "$BT/apksigner" verify --verbose build/Orbit-Phone-release.apk
+          "$BT/apksigner" verify --print-certs build/Orbit-Phone-release.apk
+      - name: Upload installable release APK
         uses: actions/upload-artifact@v4
         with:
-          name: orbit-phone-android-debug
-          path: android-companion/build/Orbit-Phone-debug.apk
+          name: orbit-phone-android-release
+          path: android-companion/build/Orbit-Phone-release.apk
           if-no-files-found: error
