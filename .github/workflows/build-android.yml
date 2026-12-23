@@ -28,7 +28,7 @@ jobs:
         working-directory: android-companion
         run: |
           mkdir -p lib
-          curl -fsSL https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -o lib/zxing-core.jar
+          curl --fail --location --silent --show-error --retry 8 --retry-all-errors --retry-delay 10 --retry-max-time 180 https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -o lib/zxing-core.jar
           echo "8D8064C1636FDAEF7189DD905C7D59950A8940A12F2293956446EC3C109FD82  lib/zxing-core.jar" | sha256sum -c -
       - name: Compile resources and Java
         working-directory: android-companion
