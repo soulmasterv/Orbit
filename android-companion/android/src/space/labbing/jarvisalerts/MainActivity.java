@@ -275,6 +275,7 @@ public class MainActivity extends Activity {
         button(controls, "Choose sending SIM", () -> ForwardSettings.sim(this), false);
         button(controls, "Forwarding delivery", () -> ForwardSettings.delivery(this), false);
         button(controls, "Message format", () -> ForwardSettings.format(this), false);
+        button(controls, "Blocked forwarding keywords", () -> ForwardSettings.keywords(this), false);
         caption(controls,"WhatsApp requires monitoring and internet. It preserves the original text and never falls back to SMS. SMS format and spending controls apply only to SMS delivery.");
         button(controls, "Daily limit & roaming", () -> ForwardSettings.limits(this), false);
         button(controls, "Set forwarding session", () -> ForwardSettings.session(this), false);
