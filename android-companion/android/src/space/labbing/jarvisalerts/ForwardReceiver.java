@@ -99,7 +99,7 @@ public class ForwardReceiver extends BroadcastReceiver {
             (phase==0?sent:delivered).add(p);
         }
         synchronized(AlertService.LOCK) {
-            String blocked = ForwardControls.reason(c, parts.size());
+            String blocked = whatsapp?ForwardControls.whatsappReason(c):ForwardControls.reason(c, parts.size());
             if (blocked != null || !ForwardControls.reserve(c, parts.size())) {
                 ForwardHistory.record(c,id,"cancelled",parts.size(),0);
                 AlertService.prefs(c).edit().putString("lastForwardResult","cancelled").commit();
