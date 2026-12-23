@@ -269,10 +269,13 @@ public class MainActivity extends Activity {
         LinearLayout controls = card(page);
         forwardControls = text("", 14, muted);
         controls.addView(forwardControls);
+        button(controls, "Open SMS inbox & export", () -> startActivity(new Intent(this, SmsManagerActivity.class)), false);
+        button(controls, "Make Orbit the default SMS app", this::requestDefaultSmsRole, false);
         button(controls, "Preview SMS size & cost", () -> ForwardSettings.preview(this), false);
         button(controls, "Choose sending SIM", () -> ForwardSettings.sim(this), false);
         button(controls, "Forwarding delivery", () -> ForwardSettings.delivery(this), false);
         button(controls, "Message format", () -> ForwardSettings.format(this), false);
+        button(controls, "Blocked forwarding keywords", () -> ForwardSettings.keywords(this), false);
         caption(controls,"WhatsApp requires monitoring and internet. It preserves the original text and never falls back to SMS. SMS format and spending controls apply only to SMS delivery.");
         button(controls, "Daily limit & roaming", () -> ForwardSettings.limits(this), false);
         button(controls, "Set forwarding session", () -> ForwardSettings.session(this), false);
@@ -467,6 +470,22 @@ public class MainActivity extends Activity {
         synchronized (AlertService.LOCK) { prefs().edit().putString("notificationMode", value).putBoolean("channelSynced", false).commit(); }
         refresh();
     }
+    private void requestDefaultSmsRole() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            android.app.role.RoleManager roles = (android.app.role.RoleManager) getSystemService(ROLE_SERVICE);
+            if (roles != null && roles.isRoleAvailable(android.app.role.RoleManager.ROLE_SMS)) {
+                if (roles.isRoleHeld(android.app.role.RoleManager.ROLE_SMS)) {
+                    toast("Orbit is already the default SMS app.");
+                } else {
+                    startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_SMS), 910);
+                }
+                return;
+            }
+        }
+        try { startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)); }
+        catch (Exception e) { toast("Open Android Settings and choose Orbit as the default SMS app."); }
+    }
+
     private void enableForwarding() {
         boolean whatsapp="whatsapp".equals(prefs().getString("forwardDelivery","sms"));
         if ((!whatsapp && !allowed(Manifest.permission.SEND_SMS)) || !allowed(Manifest.permission.RECEIVE_SMS)) {

@@ -1,0 +1,112 @@
+name: Build Orbit Phone Android APK
+
+on:
+  push:
+    branches: [feature/orbit-default-sms-manager]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure Android SDK command-line tools
+        run: |
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Fetch and verify ZXing dependency
+        working-directory: android-companion
+        run: |
+          mkdir -p lib
+          # Use Google's Maven Central mirror first; Maven Central may rate-limit hosted runners.
+          urls=(
+            "https://maven-central.storage-download.googleapis.com/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"
+            "https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"
+            "https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"
+          )
+          downloaded=false
+          for url in "${urls[@]}"; do
+            echo "Trying ZXing mirror: ${url%%/maven2/*}"
+            if curl --fail --location --silent --show-error --retry 2 --retry-all-errors --retry-delay 3 --retry-max-time 45 "$url" -o lib/zxing-core.jar &&
+               test -s lib/zxing-core.jar &&
+               jar tf lib/zxing-core.jar >/dev/null 2>&1; then
+              downloaded=true
+              break
+            fi
+            rm -f lib/zxing-core.jar
+          done
+          test "$downloaded" = true || { echo "::error::Unable to download a valid ZXing 3.5.3 JAR from configured mirrors."; exit 1; }
+          echo "ZXing JAR downloaded and archive structure verified."
+      - name: Compile resources and Java
+        working-directory: android-companion
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME}"
+          BT="$SDK/build-tools/35.0.0"
+          PLATFORM="$SDK/platforms/android-35/android.jar"
+          mkdir -p build/classes build/generated build/dex
+          "$BT/aapt" package -f -M android/AndroidManifest.xml -S android/res -I "$PLATFORM" -F build/resources.apk -J build/generated
+          find android/src build/generated -name '*.java' -print0 | xargs -0 javac -encoding UTF-8 -source 8 -target 8 -classpath "$PLATFORM:lib/zxing-core.jar" -d build/classes
+          jar cf build/classes.jar -C build/classes .
+          java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --lib "$PLATFORM" --min-api 23 --output build/dex build/classes.jar lib/zxing-core.jar
+          cp build/resources.apk build/Orbit-Phone-unsigned.apk
+          (cd build/dex && "$BT/aapt" add ../Orbit-Phone-unsigned.apk classes.dex)
+          "$BT/zipalign" -f -p 4 build/Orbit-Phone-unsigned.apk build/Orbit-Phone-aligned.apk
+          mv build/Orbit-Phone-aligned.apk build/Orbit-Phone-unsigned.apk
+      - name: Restore permanent Orbit release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "ANDROID_KEYSTORE_BASE64 is not configured"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/orbit-signing"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
+          chmod 600 "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
+          test -s "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
+          EXPECTED_SHA256="3c36a4b4cb63f015c6c0d4c9a66a38c6e3589c937f85115f9cf39bc1f27ba9cc"
+          ACTUAL_SHA256="$(sha256sum "$RUNNER_TEMP/orbit-signing/orbit-release.p12" | awk '{print $1}')"
+          echo "Restored keystore size: $(wc -c < "$RUNNER_TEMP/orbit-signing/orbit-release.p12") bytes"
+          echo "Restored keystore SHA-256: $ACTUAL_SHA256"
+          if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "::error::Restored keystore does not match the verified original file."
+            exit 1
+          fi
+          echo "Keystore integrity verified."
+      - name: Sign and verify release APK
+        working-directory: android-companion
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "ANDROID_KEYSTORE_PASSWORD is not configured"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "ANDROID_KEY_ALIAS is not configured"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "ANDROID_KEY_PASSWORD is not configured"; exit 1; }
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" sign \
+            --ks "$RUNNER_TEMP/orbit-signing/orbit-release.p12" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out build/Orbit-Phone-release.apk \
+            build/Orbit-Phone-unsigned.apk
+          "$BT/apksigner" verify --verbose build/Orbit-Phone-release.apk
+          "$BT/apksigner" verify --print-certs build/Orbit-Phone-release.apk
+      - name: Upload installable release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-phone-android-release
+          path: android-companion/build/Orbit-Phone-release.apk
+          if-no-files-found: error

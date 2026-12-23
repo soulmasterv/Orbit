@@ -11,6 +11,37 @@ import java.math.BigDecimal;
 import java.util.*;
 
 final class ForwardSettings {
+    static void keywords(Activity activity) {
+        android.content.SharedPreferences prefs = AlertService.prefs(activity);
+        EditText input = new EditText(activity);
+        input.setMinLines(4);
+        input.setGravity(android.view.Gravity.TOP);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setHint("e.g. promotion, verification code, alert");
+        input.setText(prefs.getString("forwardBlockedKeywords", ""));
+        LinearLayout form = new LinearLayout(activity);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(20 * activity.getResources().getDisplayMetrics().density);
+        form.setPadding(pad, 0, pad, 0);
+        TextView help = new TextView(activity);
+        help.setText("One keyword or phrase per line (commas also work). Matching is case-insensitive and checks message text. Matching messages stay in Orbit’s inbox and export; they are only excluded from forwarding. Leave empty to disable filtering.");
+        form.addView(help);
+        form.addView(input);
+        new AlertDialog.Builder(activity).setTitle("Blocked forwarding keywords").setView(form)
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Clear", (dialog, which) -> {
+                prefs.edit().remove("forwardBlockedKeywords").commit();
+                ActivityTimeline.record(activity, "SMS keyword filter cleared");
+                Toast.makeText(activity, "Keyword filter disabled.", Toast.LENGTH_LONG).show();
+            })
+            .setPositiveButton("Save", (dialog, which) -> {
+                String value = input.getText().toString().trim();
+                prefs.edit().putString("forwardBlockedKeywords", value).commit();
+                ActivityTimeline.record(activity, value.isEmpty() ? "SMS keyword filter disabled" : "SMS keyword filter updated");
+                Toast.makeText(activity, value.isEmpty() ? "Keyword filter disabled." : "Keyword filter saved.", Toast.LENGTH_LONG).show();
+            }).show();
+    }
+
     static void delivery(Activity activity) {
         String current=AlertService.prefs(activity).getString("forwardDelivery","sms");
         new AlertDialog.Builder(activity).setTitle("Forwarding delivery").setSingleChoiceItems(new String[]{"SMS - uses SIM credit","WhatsApp - uses internet"},"whatsapp".equals(current)?1:0,(dialog,index)->{

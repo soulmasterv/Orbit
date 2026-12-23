@@ -8,6 +8,7 @@
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-permission android:name="android.permission.SEND_SMS"/>
   <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+  <uses-permission android:name="android.permission.READ_SMS"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <application android:label="Orbit Phone" android:icon="@drawable/orbit_phone" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">
@@ -22,8 +23,15 @@
     <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
     <service android:name=".KeepAliveJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
     <service android:name=".AlertService" android:exported="false"/>
+    <service android:name=".RespondViaMessageService" android:exported="true" android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE"><intent-filter><action android:name="android.intent.action.RESPOND_VIA_MESSAGE"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="sms"/><data android:scheme="smsto"/><data android:scheme="mms"/><data android:scheme="mmsto"/></intent-filter></service>
     <receiver android:name=".SmsResult" android:exported="false"/>
-    <receiver android:name=".ForwardReceiver" android:permission="android.permission.BROADCAST_SMS" android:exported="true"><intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED"/></intent-filter></receiver>
+    <receiver android:name=".ForwardReceiver" android:permission="android.permission.BROADCAST_SMS" android:exported="true">
+      <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED"/><action android:name="android.provider.Telephony.SMS_DELIVER"/></intent-filter>
+    </receiver>
+    <activity android:name=".SmsManagerActivity" android:exported="false"/>
+    <activity android:name=".SmsComposeActivity" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.SENDTO"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="sms"/><data android:scheme="smsto"/><data android:scheme="mms"/><data android:scheme="mmsto"/></intent-filter>
+    </activity>
     <receiver android:name=".BootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
   </application>
 </manifest>
