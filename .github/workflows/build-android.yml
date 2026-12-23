@@ -28,9 +28,24 @@ jobs:
         working-directory: android-companion
         run: |
           mkdir -p lib
-          curl --fail --location --silent --show-error --retry 8 --retry-all-errors --retry-delay 10 --retry-max-time 180 https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -o lib/zxing-core.jar
-          test -s lib/zxing-core.jar
-          jar tf lib/zxing-core.jar >/dev/null
+          # Use Google's Maven Central mirror first; Maven Central may rate-limit hosted runners.
+          urls=(
+            "https://maven-central.storage-download.googleapis.com/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"
+            "https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"
+            "https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"
+          )
+          downloaded=false
+          for url in "${urls[@]}"; do
+            echo "Trying ZXing mirror: ${url%%/maven2/*}"
+            if curl --fail --location --silent --show-error --retry 2 --retry-all-errors --retry-delay 3 --retry-max-time 45 "$url" -o lib/zxing-core.jar &&
+               test -s lib/zxing-core.jar &&
+               jar tf lib/zxing-core.jar >/dev/null 2>&1; then
+              downloaded=true
+              break
+            fi
+            rm -f lib/zxing-core.jar
+          done
+          test "$downloaded" = true || { echo "::error::Unable to download a valid ZXing 3.5.3 JAR from configured mirrors."; exit 1; }
           echo "ZXing JAR downloaded and archive structure verified."
       - name: Compile resources and Java
         working-directory: android-companion
