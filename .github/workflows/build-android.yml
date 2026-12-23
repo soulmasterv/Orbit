@@ -58,6 +58,15 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
           chmod 600 "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
           test -s "$RUNNER_TEMP/orbit-signing/orbit-release.p12"
+          EXPECTED_SHA256="3c36a4b4cb63f015c6c0d4c9a66a38c6e3589c937f85115f9cf39bc1f27ba9cc"
+          ACTUAL_SHA256="$(sha256sum "$RUNNER_TEMP/orbit-signing/orbit-release.p12" | awk '{print $1}')"
+          echo "Restored keystore size: $(wc -c < "$RUNNER_TEMP/orbit-signing/orbit-release.p12") bytes"
+          echo "Restored keystore SHA-256: $ACTUAL_SHA256"
+          if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "::error::Restored keystore does not match the verified original file."
+            exit 1
+          fi
+          echo "Keystore integrity verified."
       - name: Sign and verify release APK
         working-directory: android-companion
         env:
