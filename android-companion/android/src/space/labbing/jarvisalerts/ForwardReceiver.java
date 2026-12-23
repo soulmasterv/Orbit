@@ -29,7 +29,7 @@ public class ForwardReceiver extends BroadcastReceiver {
             storeIncoming(context, sender, text, at);
             return;
         }
-        if (!AlertService.prefs(context).getBoolean("forwardEnabled", false) || !SmsPolicy.forward(sender, text)) return;
+        if (!AlertService.prefs(context).getBoolean("forwardEnabled", false) || !SmsPolicy.forward(sender, text) || !SmsKeywordPolicy.allows(AlertService.prefs(context).getString("forwardBlockedKeywords", ""), text)) return;
         final PendingResult pending = goAsync();
         final Context app = context.getApplicationContext();
         final String from = sender == null ? "Unknown" : sender;
