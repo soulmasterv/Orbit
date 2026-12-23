@@ -88,7 +88,7 @@ public class AlertService extends Service {
 
     JSONObject request(JSONObject body)throws Exception{
 
-        HttpsURLConnection c=(HttpsURLConnection)new URL(ENDPOINT).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(4500);c.setReadTimeout(4500);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-Jarvis-Phone-Key",prefs(this).getString("key",""));
+        HttpsURLConnection c=(HttpsURLConnection)new URL(ENDPOINT).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(4500);c.setReadTimeout(4500);c.setRequestMethod("POST");c.setRequestProperty("User-Agent","Orbit-Phone/1.0");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-Jarvis-Phone-Key",prefs(this).getString("key",""));
 
         prefs(this).edit().putBoolean("connectionChecking", true).apply();
         try{byte[] data=body.toString().getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(data.length);try(OutputStream o=c.getOutputStream()){o.write(data);}int code=c.getResponseCode();if(code!=200)throw new IOException("HTTP "+code);ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>98304)throw new IOException("Oversize response");}}return new JSONObject(out.toString("UTF-8"));}finally{c.disconnect();prefs(this).edit().putBoolean("connectionChecking", false).apply();}
