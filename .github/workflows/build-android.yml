@@ -48,9 +48,12 @@ jobs:
           (cd build/dex && "$BT/aapt" add ../Orbit-Phone-unsigned.apk classes.dex)
           "$BT/zipalign" -f -p 4 build/Orbit-Phone-unsigned.apk build/Orbit-Phone-aligned.apk
           mv build/Orbit-Phone-aligned.apk build/Orbit-Phone-unsigned.apk
-      - name: Upload unsigned APK
+          keytool -genkeypair -v -keystore build/orbit-debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          "$BT/apksigner" sign --ks build/orbit-debug.keystore --ks-pass pass:android --key-pass pass:android --out build/Orbit-Phone-debug.apk build/Orbit-Phone-unsigned.apk
+          "$BT/apksigner" verify --verbose build/Orbit-Phone-debug.apk
+      - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: orbit-phone-android-unsigned
-          path: android-companion/build/Orbit-Phone-unsigned.apk
+          name: orbit-phone-android-debug
+          path: android-companion/build/Orbit-Phone-debug.apk
           if-no-files-found: error
