@@ -28,7 +28,7 @@ struct SettingsView: View {
                 } label: {
                     Label("Connections", systemImage: "network")
                 }
-                Text("Orbit / Classera · AI")
+                Text("Orbit / Classera")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -42,11 +42,6 @@ struct SettingsView: View {
             Section("Personalize") {
                 Picker("Appearance", selection: $appearance) {
                     ForEach(AppAppearance.allCases) { option in Text(option.title).tag(option.rawValue) }
-                }
-            }
-            Section("App updates") {
-                NavigationLink { OrbitChangelogView() } label: {
-                    Label("What’s new", systemImage: "text.bubble")
                 }
             }
             Section("Diagnostics") {
