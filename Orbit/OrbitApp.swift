@@ -2,7 +2,10 @@ import SwiftUI
 
 @main
 struct OrbitApp: App {
-    init() { NotificationCleanup.removeLocalRegistration() }
+    init() {
+        NotificationCleanup.removeLocalRegistration()
+        try? KeychainManager.deleteStudentsConnection()
+    }
     var body: some Scene {
         WindowGroup { AppRootView() }
     }
