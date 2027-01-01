@@ -443,6 +443,7 @@ public class MainActivity extends Activity {
         diagnostics.setPadding(0, dp(10), 0, 0);
         tools.addView(diagnostics);
         diagnostics.setVisibility(View.GONE);
+        buildSettingsExtras(page);
         caption(page, "Orbit Phone · " + version() + "\nExisting Orbit server and companion pairing");
     }
 
