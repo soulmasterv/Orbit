@@ -48,7 +48,7 @@ class RuntimeReadersTests(unittest.TestCase):
             payload=text.encode()
             return bytes([stream,0,0,0])+len(payload).to_bytes(4,"big")+payload
         stamp="2027-01-02T01:02:03.123456Z"
-        payload=frame(1,stamp+" app ready\\n")+frame(2,stamp+" warning\\n")
+        payload=frame(1,stamp+" app ready\n")+frame(2,stamp+" warning\n")
         rows=parse_docker_log_stream(payload,limit=10)
         self.assertEqual([row["stream"] for row in rows],["stdout","stderr"])
         self.assertEqual([row["text"] for row in rows],["app ready","warning"])
@@ -60,7 +60,7 @@ class RuntimeReadersTests(unittest.TestCase):
             {"Id":container_id,"Names":["/orbit-api","/bad name","/../escape"]},
             {"Id":"not-a-container-id","Names":["/ignored"]},
         ]).encode()
-        log_payload=bytes([1,0,0,0])+len(b"service ready\\n").to_bytes(4,"big")+b"service ready\\n"
+        log_payload=bytes([1,0,0,0])+len(b"service ready\n").to_bytes(4,"big")+b"service ready\\n"
         with patch("orbit_runtime_readers._docker_request",side_effect=[inventory,log_payload]) as request:
             readers=docker_container_readers()
             self.assertEqual(list(readers),["orbit-api"])
