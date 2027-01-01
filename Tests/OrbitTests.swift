@@ -116,7 +116,7 @@ final class OrbitTests: XCTestCase {
         return ServiceSnapshot(geminiHealth: "Working",
             gemini: (1...10).map { GeminiKeyStatus(id: "key-\($0)", name: "Gemini \($0)", status: statuses[($0-1) % statuses.count], lastAuthenticationCheck: now, lastGenerationCheck: now, canTest: $0 != 6) },
             classera: (1...3).map { ClasseraStatus(id: "classera-\($0)", name: "Classera \($0)", status: "Working", schedulerStatus: "Online", webhookStatus: "Working", lastRun: now, lastReport: now, lastReportName: nil, upcomingAssessments: nil, aiCache: nil, canFire: true, canForceFire: nil, whatsappStatus: "No tracked sends", sendingCount: nil, acceptedCount: 0, sentCount: 0, deliveredCount: 0, readCount: 0, failedCount: 0, unknownCount: 0, latestDeliveryAt: nil, latestDeliveryReport: nil) },
-            padel: ["watcher", "bot", "dashboard", "whatsapp"].map { PadelComponent(id: $0, name: "Padel \($0.capitalized)", status: "Online", deliveryStatus: "Billing Required", lastNotification: now) })
+            padel: ["watcher", "bot", "dashboard", "whatsapp"].map { PadelComponent(id: $0, name: "Padel \($0.capitalized)", status: "Online", lastNotification: now) })
     }
     func testV4MajorScreensOnIPhone() async throws {
         let api = makeAPI()
@@ -703,14 +703,10 @@ final class OrbitTests: XCTestCase {
         XCTAssertEqual(api.serviceSnapshot?.classera?.first?.webhookStatus, "Working")
         // The removed WhatsApp component no longer determines Padel health.
         XCTAssertEqual(api.serviceStatus(.padel), "Working")
-        XCTAssertEqual(api.serviceSnapshot?.padel?.first(where: { $0.isWhatsApp })?.deliveryStatus, "Billing Required")
         XCTAssertTrue(api.serviceSnapshot?.padel?.allSatisfy { $0.status == "Online" } == true)
-        for delivery in ["Billing Required", "Payment Ineligible", "Delivery Failed", "Working", "Unknown"] {
-            let component = PadelComponent(id: "whatsapp", name: "WhatsApp", status: "Online", deliveryStatus: delivery, lastNotification: nil)
-            let decoded = try JSONDecoder().decode(PadelComponent.self, from: JSONEncoder().encode(component))
-            XCTAssertEqual(decoded.deliveryStatus, delivery)
-            XCTAssertEqual(decoded.status, "Online")
-        }
+        let legacyPayload = Data(#"{"id":"watcher","name":"Padel Watcher","status":"Online","deliveryStatus":"Billing Required","lastNotification":null}"#.utf8)
+        let decoded = try JSONDecoder().decode(PadelComponent.self, from: legacyPayload)
+        XCTAssertEqual(decoded.status, "Online")
     }
     func testHumanReadableDatesAndInvalidDates() throws {
         let now = try XCTUnwrap(HumanTime.parse("2026-10-03T12:00:00Z"))
