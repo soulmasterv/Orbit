@@ -75,6 +75,13 @@ enum KeychainManager {
         }
         return try JSONDecoder().decode(StudentsConnection.self, from: data)
     }
+    static func deleteStudentsConnection() throws {
+        let status = SecItemDelete(studentsQuery as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw APIError.message("The obsolete School Bot connection could not be removed from Keychain.")
+        }
+    }
+
     @MainActor static func saveStudentsConnection(_ connection: StudentsConnection) throws {
         let valid = try connection.validated()
         let attributes: [String: Any] = [
