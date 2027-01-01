@@ -318,17 +318,13 @@ struct ServiceDetailView: View {
                 }
             }
         case .padel:
-            let components = (api.serviceSnapshot?.padel ?? []).filter { !$0.isWhatsApp }
-            if components.isEmpty { FeatureUnavailable(title: "No Padel status", message: "Application and delivery health has not been reported.") }
+            let components = api.serviceSnapshot?.padel ?? []
+            if components.isEmpty { FeatureUnavailable(title: "No Padel status", message: "Application health has not been reported.") }
             Panel {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(components) { component in
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack { Label(component.name.replacingOccurrences(of: "Padel ", with: ""), systemImage: component.isWhatsApp ? "message" : "server.rack").font(.subheadline.weight(.medium)); Spacer(); StatusBadge(status: component.status) }
-                            if component.isWhatsApp {
-                                HStack { Text("Delivery / billing").font(.caption).foregroundStyle(.secondary); Spacer(); StatusBadge(status: component.deliveryStatus ?? "Unknown") }
-                                Text("Delivery can fail while the application remains online.").font(.caption).foregroundStyle(.secondary)
-                            }
+                            HStack { Label(component.name.replacingOccurrences(of: "Padel ", with: ""), systemImage: "server.rack").font(.subheadline.weight(.medium)); Spacer(); StatusBadge(status: component.status) }
                             if component.lastNotification != nil { Text("Last notification: \(HumanTime.label(component.lastNotification))").font(.caption).foregroundStyle(.secondary) }
                         }
                         if component.id != components.last?.id { Divider() }
