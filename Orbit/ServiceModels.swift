@@ -107,7 +107,6 @@ struct PadelComponent: Codable, Identifiable {
     let id: String
     let name: String
     let status: String
-    let deliveryStatus: String?
     let lastNotification: String?
 }
 struct ServiceCommand: Identifiable {

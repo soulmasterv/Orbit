@@ -67,7 +67,6 @@ struct StudentsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    NavigationLink("General settings") { StudentBotConfigView(api: api, phone: nil) }
                     NavigationLink("Student tools") { MobileHubView(api: api) }
                     NavigationLink("Feedback") { MobileFeedbackView(api: api, selectedID: nil) }
                     NavigationLink("Recent events") { MobileEventsView(api: api) }
@@ -256,27 +255,6 @@ struct StudentDetailView: View {
                     Button("Refresh window status") { Task { await store.refresh() } }
                         .disabled(store.loading || store.mutationBusy || !api.accessAllowed)
                 }.id("activity")
-                Section("Bot reply activity") {
-                    StudentActivityBadge(status: student.activityStatus)
-                    Text("Suspend pauses outgoing messages from the school assistant until Resume. Your profile and onboarding remain. Messages already submitted to WhatsApp cannot be recalled. Classera has separate controls.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if let reason = store.managementUnavailableReason(for: student) {
-                        Text(reason).font(.caption).foregroundStyle(.secondary)
-                    }
-                    ForEach(actions(for: student.activityStatus)) { action in
-                        Button(action.title, role: action == .remove || action == .block ? .destructive : nil) {
-                            pending = action
-                        }.disabled(store.managementUnavailableReason(for: student) != nil)
-                    }
-                }.id("reply-access")
-                Section("Bot configuration") {
-                    NavigationLink {
-                        StudentBotConfigView(api: api, phone: phone)
-                    } label: {
-                        Label("Bot Config", systemImage: "slider.horizontal.3")
-                    }
-                    .disabled(store.mutationBusy || !api.accessAllowed)
-                }.id("bot-config")
                 Section("Subjects") {
                     NavigationLink { SubjectEditorView(api: api, phone: phone) } label: {
                         Label("Edit optional subjects", systemImage: "checklist")
