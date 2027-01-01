@@ -98,7 +98,7 @@ final class OrbitPresentationTests: XCTestCase {
         await store.refresh(api: api, phone: "201000000001")
         let window = try window(NavigationStack {
             VStack(alignment: .leading, spacing: 20) {
-                OrbitVersionLink()
+                Text(OrbitBuildInfo().label)
                 ClasseraWindowPanel(store: store, classes: ["12F", "12E"], retry: {})
                 Text("Subscription and delivery status are separate.").font(.caption)
                 Spacer()
