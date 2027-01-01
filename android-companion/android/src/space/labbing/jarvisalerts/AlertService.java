@@ -28,7 +28,7 @@ public class AlertService extends Service {
 
     static final Object LOCK=new Object();
 
-    static final String DEST="01011288486",ENDPOINT="https://school-api.admin-ai.site/api/jarvis-phone-alerts/poll";
+    static final String DEST="01011288486",ENDPOINT="https://labbing.space/api/jarvis-phone-alerts/poll";
 
     PowerManager.WakeLock wake;
     ScheduledExecutorService loop;int failures=0,staleSamples=0;boolean unreachable=false,stale=false;
