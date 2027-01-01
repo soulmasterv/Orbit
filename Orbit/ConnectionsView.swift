@@ -51,7 +51,6 @@ struct ConnectionsView: View {
                 if !result.isEmpty { Text(result).font(.caption).foregroundStyle(.secondary) }
             } header: { Text("Orbit & Classera") }
               footer: { Text("Use your HTTPS Orbit address. Save only an address you trust: your bearer token will be sent there. Automatic Tailscale fallback applies only to the default production server. Leave the token field blank to keep your saved token.") }
-            SchoolAssistantConnectionSection(api: api)
         }
         .navigationTitle("Connections").navigationBarTitleDisplayMode(.inline)
         .scrollContentBackground(.hidden).background(Brand.background)
