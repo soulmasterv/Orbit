@@ -110,7 +110,7 @@ def _docker_multiplexed_frames(payload):
         if offset + 8 > len(payload):
             return None
         stream = payload[offset]
-        if stream not in (1, 2) or payload[offset + 1:offset + 4] != b"\\x00\\x00\\x00":
+        if stream not in (1, 2) or payload[offset + 1:offset + 4] != b"\x00\x00\x00":
             return None
         size = int.from_bytes(payload[offset + 4:offset + 8], "big")
         end = offset + 8 + size
@@ -131,7 +131,7 @@ def parse_docker_log_stream(payload, limit=500):
     for stream_id, chunk in frames:
         stream = "stdout" if stream_id == 1 else "stderr"
         for raw_line in chunk.splitlines():
-            line = raw_line.decode("utf-8", errors="replace").rstrip("\\r")
+            line = raw_line.decode("utf-8", errors="replace").rstrip("\r")
             if not line:
                 continue
             timestamp = None
