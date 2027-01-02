@@ -147,9 +147,8 @@ logs_adapter = process_logs(pm2_raw(), APPROVED_LOG_NAMES)
 
 The existing `build_logs_adapter()` installer path now automatically registers
 read-only Docker callbacks from the local Engine API inventory. The existing bearer
-check remains the only network-facing authorization layer. Do not mount or publish
-the Docker socket, add a TCP Docker API listener, or accept a container ID/path from
-the iOS client. After deployment, verify a known container log read using the
+check remains the only network-facing authorization layer. Do not publish the Docker socket over TCP or expose it beyond the backend host;
+do not add a TCP Docker API listener or accept a container ID/path from the iOS client. After deployment, verify a known container log read using the
 existing authenticated `/api/docker/{name}/logs?limit=500` route and confirm stdout,
 stderr, timestamps and redaction. A missing/unavailable socket should fail closed
 with a bounded 503 response; it must not affect `/api/dashboard` or PM2 log reads.
