@@ -58,7 +58,7 @@ The arrays contain all 10 safe Gemini identifiers, Classera 1/2/3 and three Pade
 components (watcher, bot and dashboard) when the adapter is connected. Unknown data is Unknown, not fabricated
 success. Public friendly names must be safe aliases. Gemini states include Working,
 Rate Limited, Invalid, High Demand, Google Issue, Unknown. Padel application health
-and WhatsApp Billing Required/Payment Ineligible/Delivery Failed remain separate.
+and no Padel WhatsApp integration or delivery status is returned.
 Action success is `{ "ok": true }`; unknown action 404, missing provider 501,
 authentication failure 401/403, duplicate action 409, upstream failure 502/503.
 
