@@ -69,3 +69,9 @@ class RuntimeReadersTests(unittest.TestCase):
         self.assertEqual(rows[0]["text"],"service ready")
         self.assertIn("/containers/"+container_id+"/logs?stdout=1&stderr=1&tail=20&timestamps=1",
                       request.call_args_list[1].args[0])
+
+    def test_docker_socket_unavailable_is_distinct_from_empty_inventory(self):
+        with patch("orbit_runtime_readers._docker_request", side_effect=OSError("offline")):
+            self.assertIsNone(docker_container_readers())
+        with patch("orbit_runtime_readers._docker_request", return_value=b"[]"):
+            self.assertEqual(docker_container_readers(), {})
