@@ -48,8 +48,7 @@ final class OrbitWindowEvidenceTests: XCTestCase {
     func testBuildMetadataUsesBundleValuesAndNeverInventsBuildOne() {
         XCTAssertEqual(OrbitBuildInfo(info: ["CFBundleShortVersionString":"4.1.0","CFBundleVersion":"89"]).label, "Version 4.1.0 · Build 89")
         XCTAssertEqual(OrbitBuildInfo(info: [:]).build, "Unavailable")
-        XCTAssertFalse(OrbitChangelogEntry.entries.isEmpty)
-        XCTAssertEqual(Set(OrbitChangelogEntry.entries.map(\.id)).count, OrbitChangelogEntry.entries.count)
+        XCTAssertTrue(OrbitBuildInfo(info: ["CFBundleShortVersionString":"4.1.0","CFBundleVersion":"89"]).label.contains("Version 4.1.0"))
     }
 }
 

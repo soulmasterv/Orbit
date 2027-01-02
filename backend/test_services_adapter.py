@@ -26,8 +26,9 @@ class AdapterTests(unittest.TestCase):
         self.assertNotIn("secret-sentinel", json.dumps(result))
         self.assertEqual(len(result["gemini"]), 1)
         self.assertEqual(len(result["classera"]), 3)
-        self.assertEqual(result["padel"][-1]["status"], "Online")
-        self.assertEqual(result["padel"][-1]["deliveryStatus"], "Billing Required")
+        self.assertEqual([item["id"] for item in result["padel"]], ["watcher", "bot", "dashboard"])
+        self.assertTrue(all(item["status"] == "Unknown" for item in result["padel"]))
+        self.assertTrue(all("deliveryStatus" not in item for item in result["padel"]))
 
     def test_upstream_failure_does_not_leak_exception(self):
         def fail(): raise RuntimeError("secret-sentinel")

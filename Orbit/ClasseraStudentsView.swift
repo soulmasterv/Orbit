@@ -2,34 +2,35 @@ import SwiftUI
 
 struct StudentDatabasesView: View {
     @ObservedObject var api: ServerAPI
-    @StateObject private var schoolStore: StudentsStore
     var onWorkspace: (() -> Void)? = nil
-    init(api: ServerAPI, directory: Binding<OrbitNavigationState.StudentDirectory>, onWorkspace: (() -> Void)? = nil) {
-        self.api = api; self.onWorkspace = onWorkspace
-        _directory = directory
-        _schoolStore = StateObject(wrappedValue: StudentsStore(api: api))
-    }
     @Binding private var directory: OrbitNavigationState.StudentDirectory
-    @Environment(\.dismiss) private var dismiss
+
+    init(api: ServerAPI, directory: Binding<OrbitNavigationState.StudentDirectory>, onWorkspace: (() -> Void)? = nil) {
+        self.api = api
+        self.onWorkspace = onWorkspace
+        _directory = directory
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 15) {
                 Text("Contacts").font(.largeTitle.bold()).foregroundStyle(.white)
                 HStack(spacing: 0) {
-                    databaseTab("AI", selected: directory == .school) { directory = .school }
                     databaseTab("Classera", selected: directory == .classera) { directory = .classera }
                     databaseTab("Calls", selected: directory == .calls) { directory = .calls }
                 }.padding(3).background(StudentPalette.surface, in: RoundedRectangle(cornerRadius: 10))
             }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)
             switch directory {
-            case .school: StudentsView(api: api, store: schoolStore, embedded: true)
-            case .classera: ClasseraSubscriberWorkspace(api: api)
-            case .calls: StudentCallsView(api: api)
+            case .school, .classera:
+                ClasseraSubscriberWorkspace(api: api)
+            case .calls:
+                StudentCallsView(api: api)
             }
         }
         .modifier(StudentAppearance())
         .toolbar(.visible, for: .tabBar)
     }
+
     private func databaseTab(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.white)

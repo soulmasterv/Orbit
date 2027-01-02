@@ -9,13 +9,13 @@ The checklist below documents the original V3.1 integration, not a new server re
 
 Optional V4.x additions: a bounded authenticated event-history feed with safe IDs,
 event type, actual result and timestamp; explicit container health metadata; PM2
-uptime/restart count; Padel notification metadata and separate WhatsApp delivery/
-billing state; per-integration last successful check. Preserve existing routes.
+uptime/restart count; per-integration last successful check. Preserve existing routes.
 Do not infer delivered reports from a running scheduler or accepted POST. On-device
 activity currently records only actions initiated on that iPhone.
 
-No remote APNs, new ports, credentials, arbitrary actions or filesystem reads are
-needed for the V4 UI. Docker logs may remain unavailable; the client explains this.
+No remote APNs, new ports, credentials or arbitrary actions are needed for the V4 UI.
+Docker logs are read through the existing local Docker Engine Unix socket; that socket
+is never exposed to the network.
 
 ## BACKEND AGENT REQUIRED — V3.1 deployment checklist
 
@@ -30,9 +30,9 @@ in this repository and must be resolved on Ubuntu rather than guessed.
 | POST `/api/services/gemini/{key-1…key-10}/test` | Existing monitor's individual test operation with its current authentication, using a fixed safe ID to actual-key mapping on Ubuntu. No key supplied by iOS. |
 | GET `/api/services` Classera fields | Existing Classera 1/2/3 scheduler/service and webhook state, last run and report metadata. Do not change scheduled automation. |
 | POST `/api/services/classera/{classera-1…classera-3}/fire` | Each existing Classera automation's predefined report/fire entrypoint and intended WhatsApp recipients. Register callbacks only after inspecting those actual operations. |
-| GET `/api/services` Padel fields | Existing Padel watcher, bot, dashboard and WhatsApp/webhook health. Read delivery/billing status from the existing WhatsApp/Meta response or delivery records separately from process health. |
+| GET `/api/services` Padel fields | Existing Padel watcher, bot and dashboard application health only. Padel WhatsApp integration and delivery status are intentionally excluded. |
 | GET `/api/process/{id}/logs?limit=500` | Existing PM2 metadata `pm_id`, `pm_out_log_path`, `pm_err_log_path`. Select explicit approved process IDs/names on Ubuntu; register only their stdout/stderr files under approved log roots in LogsAdapter. |
-| GET `/api/docker/{name}/logs?limit=500` | Existing approved Docker container names. Optional fixed callback using the existing local Docker integration, bounded tail and timeout, stdout/stderr separated. No new socket exposure. |
+| GET `/api/docker/{name}/logs?limit=500` | Read-only Docker Engine API over `/var/run/docker.sock`; derive exact container-name allowlist from daemon inventory, bound requests and decode stdout/stderr. Never expose the socket. |
 | Existing GET `/api/dashboard` optional process fields | PM2 `pm_uptime` converted into an uptime string and `restart_time` mapped to `restartCount`. Missing metadata is shown as Not reported. |
 
 All routes use the EXISTING bearer check. POST bodies are empty; no client command,
@@ -50,15 +50,15 @@ parameters; logs accept only an integer `limit`, clamped to 1…500.
     lastAuthenticationCheck: ISO8601|null, lastGenerationCheck: ISO8601|null, canTest: boolean}],
   classera: [{id: string, name: string, status: string, schedulerStatus: string|null,
     webhookStatus: string|null, lastRun: ISO8601|null, lastReport: ISO8601|null, canFire: boolean}],
-  padel: [{id: string, name: string, status: string, deliveryStatus: string|null,
+  padel: [{id: string, name: string, status: string,
     lastNotification: ISO8601|null}]
 }
 ```
-The arrays contain all 10 safe Gemini identifiers, Classera 1/2/3 and four Padel
-components when the adapter is connected. Unknown data is Unknown, not fabricated
+The arrays contain all 10 safe Gemini identifiers, Classera 1/2/3 and three Padel
+components (watcher, bot and dashboard) when the adapter is connected. Unknown data is Unknown, not fabricated
 success. Public friendly names must be safe aliases. Gemini states include Working,
 Rate Limited, Invalid, High Demand, Google Issue, Unknown. Padel application health
-and WhatsApp Billing Required/Payment Ineligible/Delivery Failed remain separate.
+and no Padel WhatsApp integration or delivery status is returned.
 Action success is `{ "ok": true }`; unknown action 404, missing provider 501,
 authentication failure 401/403, duplicate action 409, upstream failure 502/503.
 
@@ -73,15 +73,20 @@ The adapter redacts obvious Authorization/Bearer/API-key/token/password fields b
 returning text. This is basic redaction, not a guarantee against every secret format;
 inspect approved logs for additional service-specific sensitive data before exposing
 them. Preserve per-stream order; use real timestamps to merge streams if available.
-Do not invent timestamps. Docker callbacks need equivalent byte/line/time limits.
+Do not invent timestamps. Docker reads use the local `/var/run/docker.sock` Unix socket,
+read-only Engine API requests, a five-second timeout, a 2 MiB response cap and an
+allowlist rebuilt from the Docker daemon's own container inventory. Container names
+are validated and mapped server-side to daemon-issued IDs; the client never supplies
+an ID, socket path or command. Docker's multiplexed stdout/stderr frames are decoded
+separately, with TTY output treated as stdout. Docker timestamps are preserved.
 
 Deploy only after stub safety tests and auth/allowlist/redaction checks pass. Test live
 status and logs read-only afterwards. Real WhatsApp fires require the human's explicit
 confirmation and app device authentication; do not fire reports as deployment tests.
 
-This repository did not contain the live backend. No Ubuntu access was available.
-`services_adapter.py` is a reviewed integration component, not a drop-in replacement
-or a claim that the live backend was inspected/deployed.
+This repository does not contain the live `server_control.py` source. The adapter and
+installer are reviewed integration components, not a claim that the live backend was
+inspected or deployed. The Ubuntu deployment must still be applied and verified.
 
 1. Inspect `/home/local/ios-swift-app/server_control.py` on Ubuntu and back it up.
    Compare its existing routes, auth and runtime against the app contract; preserve
@@ -97,8 +102,8 @@ or a claim that the live backend was inspected/deployed.
 4. Map Classera 1/2/3 scheduler, webhook, last-run and last-report timestamps. Register
    individual fire callbacks only after verifying the existing allowlisted operations
    and intended recipients. Do not modify the scheduled automation. Callbacks receive
-   no client arguments. Report WhatsApp billing/payment problems separately from Padel
-   watcher/bot/dashboard application health. Preserve Gemini monitor authentication.
+   no client arguments. Classera delivery reporting remains within Classera; Padel
+   exposes no WhatsApp integration or delivery-status field. Preserve Gemini authentication.
 5. Register Gemini tests individually after inspecting the actual monitor API. Keep
    network timeouts short and cache monitor reads to avoid slowing `/api/dashboard`.
    Prefer nonblocking job enqueue if a test/report is slow; report its last result on
@@ -131,3 +136,20 @@ entitlement. Remote APNs is therefore not implemented in this free-signing setup
 Only useful local notification testing remains visible; the event/preference types
 remain available for a separately provisioned future transport. Do not add an
 `aps-environment` entitlement without the required signing/provisioning change.
+
+
+## Docker logs runtime wiring
+
+```python
+from orbit_runtime_readers import process_logs
+logs_adapter = process_logs(pm2_raw(), APPROVED_LOG_NAMES)
+```
+
+The existing `build_logs_adapter()` installer path now automatically registers
+read-only Docker callbacks from the local Engine API inventory. The installer backs
+up and installs `logs_adapter.py`, `orbit_runtime_readers.py` and `services_adapter.py` together. The existing bearer
+check remains the only network-facing authorization layer. Do not publish the Docker socket over TCP or expose it beyond the backend host;
+do not add a TCP Docker API listener or accept a container ID/path from the iOS client. After deployment, verify a known container log read using the
+existing authenticated `/api/docker/{name}/logs?limit=500` route and confirm stdout,
+stderr, timestamps and redaction. A missing/unavailable socket should fail closed
+with a bounded 503 response; it must not affect `/api/dashboard` or PM2 log reads.

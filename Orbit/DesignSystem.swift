@@ -73,7 +73,7 @@ struct DashboardPlaceholder: View {
             } else {
                 Image(systemName: api.hasSavedToken ? "wifi.exclamationmark" : "lock.shield")
                     .font(.system(size: 40)).foregroundStyle(Brand.accent)
-                Text(api.hasSavedToken ? "Let's reconnect" : "Your server, at a glance").font(.title3.bold())
+                Text(api.hasSavedToken ? "Let's reconnect" : "Server summary unavailable").font(.title3.bold())
                 Text(api.errorMessage ?? "Add your server token in Settings to see your server.")
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 if api.hasSavedToken {

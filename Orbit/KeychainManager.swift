@@ -75,20 +75,14 @@ enum KeychainManager {
         }
         return try JSONDecoder().decode(StudentsConnection.self, from: data)
     }
-    @MainActor static func saveStudentsConnection(_ connection: StudentsConnection) throws {
-        let valid = try connection.validated()
-        let attributes: [String: Any] = [
-            kSecValueData as String: try JSONEncoder().encode(valid),
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        ]
-        var status = SecItemUpdate(studentsQuery as CFDictionary, attributes as CFDictionary)
-        if status == errSecItemNotFound {
-            status = SecItemAdd(studentsQuery.merging(attributes) { _, new in new } as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else {
-            throw APIError.message("The Students connection could not be saved securely. Unlock your iPhone and try again.")
+    static func deleteStudentsConnection() throws {
+        let status = SecItemDelete(studentsQuery as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw APIError.message("The obsolete School Bot connection could not be removed from Keychain.")
         }
     }
+
+
 }
 
 

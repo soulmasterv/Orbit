@@ -7,6 +7,8 @@ on:
         description: Capture optional simulator screenshots
         type: boolean
         default: false
+  pull_request:
+    branches: [main]
   push:
     branches: [main, build/diaa-library-management]
 

@@ -12,11 +12,9 @@ from time import monotonic
 def valid_key_id(value):
     return isinstance(value,str) and re.fullmatch(r"key-[1-9][0-9]{0,2}|key-1000",value) is not None
 CLASSERA_IDS = ("classera-1", "classera-2", "classera-3")
-PADEL_IDS = ("watcher", "bot", "dashboard", "whatsapp")
+PADEL_IDS = ("watcher", "bot", "dashboard")
 STATES = {"working", "rate limited", "invalid", "high demand", "google issue",
           "unknown", "online", "offline", "healthy", "unhealthy", "running", "stopped"}
-DELIVERY = {"working", "unknown", "billing required", "payment ineligible",
-            "delivery failed", "webhook unavailable"}
 
 def state(value, allowed=STATES):
     return value.title() if isinstance(value, str) and value.lower() in allowed else "Unknown"
@@ -180,7 +178,7 @@ class ServicesAdapter:
         for ident in PADEL_IDS:
             item = padel.get(ident, {})
             result["padel"].append({"id": ident, "name": "Padel " + ident.title(),
-                "status": state(item.get("status")), "deliveryStatus": state(item.get("deliveryStatus"), DELIVERY),
+                "status": state(item.get("status")),
                 "lastNotification": timestamp(item.get("lastNotification"))})
         return result
 

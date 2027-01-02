@@ -25,11 +25,16 @@ class LogsTests(unittest.TestCase):
             with self.assertRaises(ValueError): LogsAdapter(log_roots=[temp], processes={1: {'stdout': p}})
         self.assertNotIn('sentinel', redact('api_key=sentinel password=sentinel Bearer sentinel'))
 
+    def test_docker_inventory_unavailable_returns_service_unavailable(self):
+        a = LogsAdapter(docker_readers=None)
+        self.assertEqual(a.handle('GET', '/api/docker/approved/logs', authenticated=True)[0], 503)
+
     def test_docker_only_registered_reader(self):
-        a = LogsAdapter(docker_readers={'approved': lambda limit: [{'stream': 'stderr', 'text': 'Billing blocked'}]})
+        a = LogsAdapter(docker_readers={'approved': lambda limit: [{'stream': 'stderr', 'text': 'Billing blocked', 'timestamp': '2027-01-02T00:00:00+00:00'}]})
         self.assertEqual(a.handle('GET', '/api/docker/other/logs', authenticated=True)[0], 404)
         status, data = a.handle('GET', '/api/docker/approved/logs', authenticated=True)
         self.assertEqual(status, 200)
         self.assertEqual(data['lines'][0]['stream'], 'stderr')
+        self.assertEqual(data['lines'][0]['timestamp'], '2027-01-02T00:00:00+00:00')
 
 if __name__ == '__main__': unittest.main()
