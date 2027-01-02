@@ -40,10 +40,10 @@ def apply(stage,root=Path("/home/local/ios-swift-app")):
     server=root/"server_control.py";source=server.read_text();result=patched(source)
     backup=Path("/home/local/.local/state/orbit-fixes")/("runtime-readers-"+time.strftime("%Y%m%dT%H%M%SZ",time.gmtime()))
     backup.mkdir(parents=True,mode=0o700,exist_ok=False)
-    for name in ["server_control.py","services_adapter.py","orbit_runtime_readers.py"]:
+    for name in ["server_control.py","services_adapter.py","orbit_runtime_readers.py","logs_adapter.py"]:
         target=root/name
         if target.exists():shutil.copy2(target,backup/name);os.chmod(backup/name,0o600)
-    for name in ["services_adapter.py","orbit_runtime_readers.py"]:
+    for name in ["services_adapter.py","orbit_runtime_readers.py","logs_adapter.py"]:
         text=(stage/name).read_text();compile(text,name,"exec")
         temp=root/(name+".tmp");temp.write_text(text);os.replace(temp,root/name)
     temp=root/"server_control.py.tmp";temp.write_text(result);os.replace(temp,server)
