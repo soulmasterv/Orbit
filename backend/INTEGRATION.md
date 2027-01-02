@@ -50,7 +50,7 @@ parameters; logs accept only an integer `limit`, clamped to 1…500.
     lastAuthenticationCheck: ISO8601|null, lastGenerationCheck: ISO8601|null, canTest: boolean}],
   classera: [{id: string, name: string, status: string, schedulerStatus: string|null,
     webhookStatus: string|null, lastRun: ISO8601|null, lastReport: ISO8601|null, canFire: boolean}],
-  padel: [{id: string, name: string, status: string, deliveryStatus: string|null,
+  padel: [{id: string, name: string, status: string,
     lastNotification: ISO8601|null}]
 }
 ```
