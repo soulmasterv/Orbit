@@ -30,6 +30,7 @@ class LogsAdapter:
                 if not path.is_file(): raise ValueError('Log is not a regular file')
                 checked[stream] = path
             self.processes[str(ident)] = checked
+        self.docker_available = docker_readers is not None
         self.docker = {name: callback for name, callback in (docker_readers or {}).items() if callable(callback)}
 
     def handle(self, method, path, *, authenticated=False, limit=500):
@@ -49,7 +50,11 @@ class LogsAdapter:
                 for stream, filename in streams.items():
                     lines, cut = self.tail(filename, stream, per_stream)
                     rows.extend(lines); truncated |= cut
-            elif kind == 'docker' and ident in self.docker:
+            elif kind == 'docker':
+                if not self.docker_available:
+                    return 503, {'ok': False}
+                if ident not in self.docker:
+                    return 404, {'ok': False}
                 # Callback is fixed server-side, bounded, and returns normalized stream/text rows.
                 raw = self.docker[ident](limit)
                 rows = []
