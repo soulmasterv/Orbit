@@ -159,9 +159,9 @@ def docker_container_readers(socket_path=DOCKER_SOCKET, connection_factory=None)
         payload = _docker_request("/containers/json?all=1", socket_path, connection_factory)
         containers = json.loads(payload.decode("utf-8"))
     except (OSError, ValueError, TypeError, RuntimeError, http.client.HTTPException):
-        return {}
+        return None
     if not isinstance(containers, list) or len(containers) > 500:
-        return {}
+        return None
     readers = {}
     for item in containers:
         if not isinstance(item, dict):
