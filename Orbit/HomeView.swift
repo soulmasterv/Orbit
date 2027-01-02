@@ -47,7 +47,7 @@ extension ServerAPI {
             guard let c = serviceSnapshot?.classera?.filter({ ["classera-1", "classera-2"].contains($0.id) }), !c.isEmpty else { return "Scheduler health not reported" }
             return "\(c.filter { StatusTone($0.status) == .healthy }.count)/\(c.count) instances working"
         case .padel:
-            guard let c = serviceSnapshot?.padel?.filter({ !$0.isWhatsApp }), !c.isEmpty else { return "Application & delivery health" }
+            guard let c = serviceSnapshot?.padel?.filter({ !$0.isWhatsApp }), !c.isEmpty else { return "Application health" }
             return "\(c.filter { StatusTone($0.status) == .healthy }.count)/\(c.count) components online"
         }
     }
