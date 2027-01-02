@@ -32,7 +32,7 @@ in this repository and must be resolved on Ubuntu rather than guessed.
 | POST `/api/services/classera/{classera-1…classera-3}/fire` | Each existing Classera automation's predefined report/fire entrypoint and intended WhatsApp recipients. Register callbacks only after inspecting those actual operations. |
 | GET `/api/services` Padel fields | Existing Padel watcher, bot and dashboard application health only. Padel WhatsApp integration and delivery status are intentionally excluded. |
 | GET `/api/process/{id}/logs?limit=500` | Existing PM2 metadata `pm_id`, `pm_out_log_path`, `pm_err_log_path`. Select explicit approved process IDs/names on Ubuntu; register only their stdout/stderr files under approved log roots in LogsAdapter. |
-| GET `/api/docker/{name}/logs?limit=500` | Existing approved Docker container names. Optional fixed callback using the existing local Docker integration, bounded tail and timeout, stdout/stderr separated. No new socket exposure. |
+| GET `/api/docker/{name}/logs?limit=500` | Read-only Docker Engine API over `/var/run/docker.sock`; derive exact container-name allowlist from daemon inventory, bound requests and decode stdout/stderr. Never expose the socket. |
 | Existing GET `/api/dashboard` optional process fields | PM2 `pm_uptime` converted into an uptime string and `restart_time` mapped to `restartCount`. Missing metadata is shown as Not reported. |
 
 All routes use the EXISTING bearer check. POST bodies are empty; no client command,
@@ -102,8 +102,8 @@ inspected or deployed. The Ubuntu deployment must still be applied and verified.
 4. Map Classera 1/2/3 scheduler, webhook, last-run and last-report timestamps. Register
    individual fire callbacks only after verifying the existing allowlisted operations
    and intended recipients. Do not modify the scheduled automation. Callbacks receive
-   no client arguments. Report WhatsApp billing/payment problems separately from Padel
-   watcher/bot/dashboard application health. Preserve Gemini monitor authentication.
+   no client arguments. Classera delivery reporting remains within Classera; Padel
+   exposes no WhatsApp integration or delivery-status field. Preserve Gemini authentication.
 5. Register Gemini tests individually after inspecting the actual monitor API. Keep
    network timeouts short and cache monitor reads to avoid slowing `/api/dashboard`.
    Prefer nonblocking job enqueue if a test/report is slow; report its last result on
