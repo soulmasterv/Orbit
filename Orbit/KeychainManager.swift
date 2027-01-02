@@ -82,20 +82,7 @@ enum KeychainManager {
         }
     }
 
-    @MainActor static func saveStudentsConnection(_ connection: StudentsConnection) throws {
-        let valid = try connection.validated()
-        let attributes: [String: Any] = [
-            kSecValueData as String: try JSONEncoder().encode(valid),
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        ]
-        var status = SecItemUpdate(studentsQuery as CFDictionary, attributes as CFDictionary)
-        if status == errSecItemNotFound {
-            status = SecItemAdd(studentsQuery.merging(attributes) { _, new in new } as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else {
-            throw APIError.message("The Students connection could not be saved securely. Unlock your iPhone and try again.")
-        }
-    }
+
 }
 
 
